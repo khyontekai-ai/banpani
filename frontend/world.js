@@ -26,7 +26,7 @@ function fitIndia() { map.fitBounds(FIT_INDIA, { padding: [10, 10] }); }
 fitIndia();
 window.addEventListener('resize', () => { clearTimeout(window._wfit); window._wfit = setTimeout(() => map.invalidateSize(), 150); });
 if (window.attachFullscreen) window.attachFullscreen(document.getElementById('wexpandBtn'), document.documentElement, map);   // full-screen the India map
-C.addBasemap(map);   // CARTO Dark Matter, auto-falls back to OSM if it ever fails
+C.addBasemap(map);   // Esri Dark Gray (free, no key), auto-falls back to OSM if it ever fails
 // Spotlight India: grey out everything OUTSIDE India (a big rectangle with India cut out as a hole),
 // so it reads as "India is in scope, the rest is out of scope". File coords are [lng,lat].
 fetch('data/india-outline.json').then(r => r.json()).then(rings => {

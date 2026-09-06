@@ -2,19 +2,28 @@
 window.BANPANI = {
   API: '',   // '' = same origin (the Node server serves this page too)
 
-  // Muted "Dark Matter" basemap (CARTO, free): the map recedes to gray so the data (affected areas,
-  // needs, hazards) pops. To try the light version instead, swap dark_all -> light_all.
-  TILE_URL: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-  TILE_ATTR: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> · <a href="https://github.com/parthajy/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
-  TILE_MAXZOOM: 19,
-  // If the pretty basemap ever fails (rate-limit / outage during a viral spike), fall back to plain
-  // OpenStreetMap tiles so the map still WORKS. Functionality over looks.
+  // Muted dark basemap so the data (affected areas, needs, hazards) pops. Esri "Dark Gray Canvas" -
+  // free, no API key, no rate-limit key. (CARTO's anonymous basemaps now require a key.) Base has no
+  // labels, so we overlay the matching "Reference" layer for place names.
+  TILE_URL: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  TILE_LABELS: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/parthajy/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
+  TILE_MAXZOOM: 16,   // Esri dark-gray canvas is native to z16; we upscale above that
+  // If the pretty basemap ever fails (outage / policy change), fall back to plain OpenStreetMap so the
+  // map still WORKS. Functionality over looks.
   TILE_FALLBACK: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   addBasemap(map, extra) {
-    const layer = L.tileLayer(this.TILE_URL, Object.assign({ attribution: this.TILE_ATTR, maxZoom: this.TILE_MAXZOOM, subdomains: 'abcd' }, extra || {}));
+    const base = L.tileLayer(this.TILE_URL, Object.assign({ attribution: this.TILE_ATTR, maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {}));
     let errs = 0, swapped = false;
-    layer.on('tileerror', () => { if (!swapped && ++errs >= 6) { swapped = true; layer.setUrl(this.TILE_FALLBACK); } });
-    return layer.addTo(map);
+    base.on('tileerror', () => {
+      if (swapped || ++errs < 6) return;
+      swapped = true;                                   // basemap is failing - drop to OpenStreetMap
+      base.setUrl(this.TILE_FALLBACK); base.options.maxNativeZoom = 19;
+      if (base._labels) { map.removeLayer(base._labels); base._labels = null; }   // OSM has its own labels
+    });
+    base.addTo(map);
+    if (this.TILE_LABELS) base._labels = L.tileLayer(this.TILE_LABELS, Object.assign({ maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {})).addTo(map);
+    return base;
   },
 
   // Locked on Assam - tight bounds + a min zoom where Assam fills the screen, so the

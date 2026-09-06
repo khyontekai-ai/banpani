@@ -139,7 +139,7 @@ function openLayersSheet() { const o = $('overlay'); o.classList.remove('min'); 
 function closeLayersSheet() { $('overlay').classList.remove('sheet-open'); const b = $('ovlBackdrop'); if (b) b.classList.remove('on'); }
 function toggleLayersSheet() { $('overlay').classList.contains('sheet-open') ? closeLayersSheet() : openLayersSheet(); }
 
-C.addBasemap(map, { bounds: B });   // CARTO Dark Matter, auto-falls back to OSM if it ever fails
+C.addBasemap(map, { bounds: B });   // Esri Dark Gray (free, no key), auto-falls back to OSM if it ever fails
 map.setMaxBounds(B);
 map.on('drag', () => map.panInsideBounds(B, { animate: false }));  // hard clamp - no drift off Assam
 // deep-link support (#@lat,lng)

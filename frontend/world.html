@@ -31,9 +31,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Banpani","alternateName":"বানপানী","url":"https://banpani.org/","logo":"https://banpani.org/favicon-96.png","description":"A free, open-source, community-run live disaster map for India - report and coordinate relief for floods, cyclones, fires, earthquakes, industrial accidents, disease outbreaks and more. No accounts, no money.","founder":{"@type":"Person","name":"Partha Borthakur"},"sameAs":["https://github.com/parthajy/banpani"]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Banpani","alternateName":"India disaster map","url":"https://banpani.org/","inLanguage":"en-IN","publisher":{"@type":"Organization","name":"Banpani"}}</script>
   <!-- LCP: warm up the map tile CDN + Leaflet before the map inits, so the first tiles paint faster. -->
-  <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin />
-  <link rel="preconnect" href="https://b.basemaps.cartocdn.com" crossorigin />
-  <link rel="preconnect" href="https://c.basemaps.cartocdn.com" crossorigin />
+  <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   <link rel="preload" as="script" href="vendor/leaflet/leaflet.js" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
@@ -200,7 +198,7 @@
   <div class="wbeta" id="wbeta">
     🇮🇳 <b>India disaster map.</b> <span class="wcount" id="wc">…</span> live markers. <b>Pulsing dots</b> = active responses; dashed rings = official alerts (GDACS). Tap the <b>LIVE</b> panel (right) for rain, heatwave, river flood-risk and drought layers. Tap a dot to open its relief map.
     <a href="/volunteers.html">🙋 Become a volunteer →</a>
-    <span style="opacity:.55">· © OpenStreetMap · CARTO · open source (MIT)</span>
+    <span style="opacity:.55">· © OpenStreetMap · Esri · open source (MIT)</span>
   </div>
 
   <div class="wonboard" id="wonboard" hidden>👉 New here? Tap <b>＋ Report</b> below, then drop a pin where a disaster is happening.<button id="wobX" aria-label="Dismiss">✕</button></div>
