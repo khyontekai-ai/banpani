@@ -50,6 +50,7 @@ header button.link{cursor:pointer;font-family:inherit}
 .modal-card h2{margin:0 0 6px;font-size:17px}
 .modal-card .sub2{font-size:12.5px;color:var(--muted);margin:0 0 8px;line-height:1.5}
 .cert-canvas{width:100%;max-width:340px;aspect-ratio:1/1;height:auto;display:block;margin:10px auto 12px;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+#cert_offer{margin:0 0 12px}
 .cert-name{width:100%;margin:0 0 12px;text-align:center;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px}
 .cert-name:focus{border-color:var(--accent);outline:none}
 .cert-actions{display:flex;gap:8px}
