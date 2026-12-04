@@ -215,8 +215,6 @@
         <button class="tab-collapse" id="panelToggle" title="Hide panel - see the full map">✕</button>
       </div>
       <div class="tabbody">
-        <button class="btn ghost" id="cert_offer" data-i18n="certOffer" hidden>View volunteer certificate</button>
-
         <section data-body="need">
           <p class="intro" data-i18n="needIntro">Anyone can report - a stranded family, a neighbour, a volunteer. No login. A volunteer will verify it.</p>
           <p class="opendata" data-i18n="openDataNote">Reports are published as open data (CC0, public domain) so relief can be coordinated. Never share a phone number publicly - it stays private and is shown only to a verifying volunteer.</p>
@@ -229,6 +227,7 @@
           <label data-i18n="whoAreYou">Who are you?</label>
           <select id="n_kind"><option value="affected" data-i18n="affected">I'm affected / here</option><option value="witness" selected data-i18n="witness">I know this is true</option><option value="volunteer" data-i18n="volSelf">I'm a volunteer</option></select>
           <label data-i18n="contactOpt">Contact phone (optional)</label><input id="n_contact" />
+          <button class="btn ghost" id="cert_offer" data-i18n="certOffer" hidden>View volunteer certificate</button>
           <button class="btn warn" id="n_submit" data-i18n="postNeed">🆘 Post this need</button>
         </section>
 

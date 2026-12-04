@@ -45,7 +45,7 @@ community-verified and may be incomplete").
 - How it works: https://banpani.org/how-it-works  ·  Press: https://banpani.org/press
 - Volunteer sign-up: https://banpani.org/volunteers  ·  Manifesto: https://banpani.org/manifesto
 - Socials: linkedin.com/company/banpani · facebook.com/banpaniorg
-- Contact: parthajy@gmail.com
+- Contact: contact@khyontekai.com
 
 Attribution: OpenStreetMap (map), Open-Meteo/GloFAS (weather + river risk, modelled), GDACS (official
 alerts). Always keep these credits when you screenshot or embed.

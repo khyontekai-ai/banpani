@@ -544,7 +544,7 @@ $('p_submit').onclick = async () => {
     await api('/api/photos', { method: 'POST', body: { image: photoData, tag: photoTag, mode: currentMode, lat: pending.p.lat, lng: pending.p.lng, caption: $('p_caption').value.trim(), event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     photoData = null; $('p_file').value = ''; $('p_preview').innerHTML = ''; $('p_caption').value = '';
     pending.p = {}; $('p_coord').textContent = t('noLoc'); $('p_coord').classList.remove('set'); removeMarker('p');
-    await refresh(); toast(t('photoUploaded')); offerCertificate();
+    await refresh(); toast(t('photoUploaded')); offerCertificate($('p_submit'));
   } catch (e) { toast('Failed: ' + e.message); }
 };
 // gallery
@@ -787,11 +787,14 @@ function drawCert(name) {
   g.fillText('No accounts. Just neighbours helping neighbours.', W / 2, H - 106);
 }
 const certOffer = $('cert_offer');
-function offerCertificate(place = '') {
+function offerCertificate(submitButton, place = '') {
   if (!certOffer.hidden || localStorage.getItem('banpani.hero')) return;
   certPlace = place.slice(0, 40);
   certMode = currentMode;
+  // Put the action where the contributor just tapped, even in a scrolled form.
+  submitButton.before(certOffer);
   certOffer.hidden = false;
+  certOffer.scrollIntoView({ block: 'nearest' });
 }
 certOffer.onclick = () => {
   localStorage.setItem('banpani.hero', '1');
@@ -981,7 +984,7 @@ $('f_submit').onclick = async () => {
     const fPlaceName = $('f_place').value.trim();
     await api('/api/flood-reports', { method: 'POST', body: { place: $('f_place').value.trim(), lat: pending.f.lat, lng: pending.f.lng, severity: fSev, kind: fKind, event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     $('f_place').value = ''; pending.f = {}; $('f_coord').textContent = t('noLoc'); $('f_coord').classList.remove('set'); removeMarker('f');
-    await refresh(); await renderAdvisory(); toast(NONWATER ? (getLang() === 'es' ? '✅ Marcado, gracias' : '✅ Marked, thank you') : t('floodMarked')); offerCertificate(fPlaceName);
+    await refresh(); await renderAdvisory(); toast(NONWATER ? (getLang() === 'es' ? '✅ Marcado, gracias' : '✅ Marked, thank you') : t('floodMarked')); offerCertificate($('f_submit'), fPlaceName);
   } catch (e) { toast('Failed: ' + e.message); }
 };
 
@@ -1009,7 +1012,7 @@ $('n_submit').onclick = async () => {
     await api('/api/reports', { method: 'POST', body: { place: $('n_place').value.trim(), lat: pending.need.lat, lng: pending.need.lng, items: [...nItems], people: $('n_people').value || null, details: $('n_details').value.trim(), reporter_kind: $('n_kind').value, contact: $('n_contact').value.trim(), mode: currentMode, disaster_type: EVENT ? EVENT.disaster_type : undefined, event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     ['n_place', 'n_people', 'n_details', 'n_contact'].forEach(i => $(i).value = ''); nItems.clear(); chips('n_items', currentMode === 'rehab' ? C.REHAB_ITEMS : ITEMS, nItems);
     pending.need = {}; $('n_coord').textContent = t('noLoc'); $('n_coord').classList.remove('set'); removeMarker('need');
-    await refresh(); toast(t('needPosted')); offerCertificate(certPlaceName);
+    await refresh(); toast(t('needPosted')); offerCertificate($('n_submit'), certPlaceName);
   } catch (e) { toast('Failed: ' + e.message); }
 };
 $('r_submit').onclick = async () => {
