@@ -544,7 +544,7 @@ $('p_submit').onclick = async () => {
     await api('/api/photos', { method: 'POST', body: { image: photoData, tag: photoTag, mode: currentMode, lat: pending.p.lat, lng: pending.p.lng, caption: $('p_caption').value.trim(), event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     photoData = null; $('p_file').value = ''; $('p_preview').innerHTML = ''; $('p_caption').value = '';
     pending.p = {}; $('p_coord').textContent = t('noLoc'); $('p_coord').classList.remove('set'); removeMarker('p');
-    await refresh(); toast(t('photoUploaded')); maybeCert('');
+    await refresh(); toast(t('photoUploaded')); offerCertificate($('p_submit'));
   } catch (e) { toast('Failed: ' + e.message); }
 };
 // gallery
@@ -741,12 +741,12 @@ $('adopt_ok').onclick = async () => {
 $('adopt_cancel').onclick = () => $('adoptModal').classList.remove('show');
 $('adoptModal').onclick = e => { if (e.target === $('adoptModal')) $('adoptModal').classList.remove('show'); };
 
-/* -------- shareable volunteer certificate (fires on a device's FIRST pin) --------
+/* -------- optional volunteer certificate after a successful contribution --------
    100% client-side: nothing is collected, stored, or sent. The name (optional) only
    ever touches the canvas. It's a braggable share card to pull more helpers in. */
 const CERT_THEME = { relief: { a: '#0d2b66', b: '#2f7bff', emoji: '🌊', tag: 'FLOOD RELIEF' },
                      rehab:  { a: '#5a3906', b: '#f59e0b', emoji: '🔨', tag: 'FLOOD REHABILITATION' } };
-let certPlace = '';
+let certPlace = '', certMode;
 function certWrap(g, text, x, y, maxW, lh) {
   const words = String(text).split(' '); let line = '', yy = y;
   for (const w of words) { const test = line ? line + ' ' + w : w;
@@ -755,7 +755,7 @@ function certWrap(g, text, x, y, maxW, lh) {
 }
 function drawCert(name) {
   const cv = $('certCanvas'); if (!cv || !cv.getContext) return;
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height, th = CERT_THEME[currentMode] || CERT_THEME.relief;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, th = CERT_THEME[certMode] || CERT_THEME.relief;
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, th.a); grad.addColorStop(1, th.b);
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
   const rg = g.createRadialGradient(W / 2, H * 0.4, 40, W / 2, H * 0.4, W * 0.75);
@@ -786,8 +786,21 @@ function drawCert(name) {
   g.font = '400 26px system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,.72)';
   g.fillText('No accounts. Just neighbours helping neighbours.', W / 2, H - 106);
 }
-function openCert(place) { certPlace = (place || '').slice(0, 40); drawCert($('cert_name').value); $('certModal').classList.add('show'); }
-function maybeCert(place) { if (!localStorage.getItem('banpani.hero')) { localStorage.setItem('banpani.hero', '1'); openCert(place); } }
+const certOffer = $('cert_offer');
+function offerCertificate(submitButton, place = '') {
+  if (!certOffer.hidden || localStorage.getItem('banpani.hero')) return;
+  certPlace = place.slice(0, 40);
+  certMode = currentMode;
+  // Put the action where the contributor just tapped, even in a scrolled form.
+  submitButton.before(certOffer);
+  certOffer.hidden = false;
+  certOffer.scrollIntoView({ block: 'nearest' });
+}
+certOffer.onclick = () => {
+  localStorage.setItem('banpani.hero', '1');
+  drawCert($('cert_name').value);
+  $('certModal').classList.add('show');
+};
 $('cert_name').oninput = () => drawCert($('cert_name').value);
 $('cert_close').onclick = () => $('certModal').classList.remove('show');
 $('certModal').onclick = e => { if (e.target === $('certModal')) $('certModal').classList.remove('show'); };
@@ -971,7 +984,7 @@ $('f_submit').onclick = async () => {
     const fPlaceName = $('f_place').value.trim();
     await api('/api/flood-reports', { method: 'POST', body: { place: $('f_place').value.trim(), lat: pending.f.lat, lng: pending.f.lng, severity: fSev, kind: fKind, event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     $('f_place').value = ''; pending.f = {}; $('f_coord').textContent = t('noLoc'); $('f_coord').classList.remove('set'); removeMarker('f');
-    await refresh(); await renderAdvisory(); toast(NONWATER ? (getLang() === 'es' ? '✅ Marcado, gracias' : '✅ Marked, thank you') : t('floodMarked')); maybeCert(fPlaceName);
+    await refresh(); await renderAdvisory(); toast(NONWATER ? (getLang() === 'es' ? '✅ Marcado, gracias' : '✅ Marked, thank you') : t('floodMarked')); offerCertificate($('f_submit'), fPlaceName);
   } catch (e) { toast('Failed: ' + e.message); }
 };
 
@@ -999,7 +1012,7 @@ $('n_submit').onclick = async () => {
     await api('/api/reports', { method: 'POST', body: { place: $('n_place').value.trim(), lat: pending.need.lat, lng: pending.need.lng, items: [...nItems], people: $('n_people').value || null, details: $('n_details').value.trim(), reporter_kind: $('n_kind').value, contact: $('n_contact').value.trim(), mode: currentMode, disaster_type: EVENT ? EVENT.disaster_type : undefined, event_id: EVENT ? EVENT.id : undefined, device: deviceId() } });
     ['n_place', 'n_people', 'n_details', 'n_contact'].forEach(i => $(i).value = ''); nItems.clear(); chips('n_items', currentMode === 'rehab' ? C.REHAB_ITEMS : ITEMS, nItems);
     pending.need = {}; $('n_coord').textContent = t('noLoc'); $('n_coord').classList.remove('set'); removeMarker('need');
-    await refresh(); toast(t('needPosted')); maybeCert(certPlaceName);
+    await refresh(); toast(t('needPosted')); offerCertificate($('n_submit'), certPlaceName);
   } catch (e) { toast('Failed: ' + e.message); }
 };
 $('r_submit').onclick = async () => {
@@ -1146,7 +1159,7 @@ $('activityBtn').onclick = async () => {
 };
 $('activity_close').onclick = () => $('activityModal').classList.remove('show');
 $('activityModal').onclick = e => { if (e.target === $('activityModal')) $('activityModal').classList.remove('show'); };
-// tutorial / first-visit welcome
+// On-demand tutorial
 // Make the tutorial disaster-appropriate: neutral title, hazard-worded steps, and a per-family video
 // (the flood video is the default; other families show their own once made, or text-only until then).
 function setupTutorial() {
@@ -1169,9 +1182,8 @@ function loadTutVideo() {
 }
 $('guideBtn').onclick = openTutorial;
 $('tutVideo').onclick = loadTutVideo;
-$('tut_close').onclick = () => { $('tutorialModal').classList.remove('show'); localStorage.setItem('banpani.tutorial', '1'); };
-$('tutorialModal').onclick = e => { if (e.target === $('tutorialModal')) { $('tutorialModal').classList.remove('show'); localStorage.setItem('banpani.tutorial', '1'); } };
-if (!localStorage.getItem('banpani.tutorial')) setTimeout(openTutorial, 600);   // first visit
+$('tut_close').onclick = () => $('tutorialModal').classList.remove('show');
+$('tutorialModal').onclick = e => { if (e.target === $('tutorialModal')) $('tutorialModal').classList.remove('show'); };
 // news modal
 $('newsBtn').onclick = async () => {
   $('newsModal').classList.add('show');

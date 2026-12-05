@@ -862,7 +862,7 @@ http.createServer(async (req, res) => {
     if (m) { const r = await m.handler(req, res, m.params, url); if (req.method === 'POST') stateCache = null; return r; }
     return await serveStatic(req, res, url.pathname);
   } catch (e) { console.error(e); json(res, 500, { error: 'server error', detail: String(e.message || e) }); }
-}).listen(PORT, () => {
+}).listen(PORT, process.env.BANPANI_HOST, () => {
   console.log(`Banpani running -> http://localhost:${PORT}`);
   if (ADMIN_KEY === 'change-me-in-production') console.warn('BANPANI_ADMIN_KEY not set (maintenance endpoints insecure).');
   // Auto weather advisory: refresh on boot + every 3h, so the corner panel is always

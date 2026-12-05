@@ -215,7 +215,6 @@
         <button class="tab-collapse" id="panelToggle" title="Hide panel - see the full map">✕</button>
       </div>
       <div class="tabbody">
-
         <section data-body="need">
           <p class="intro" data-i18n="needIntro">Anyone can report - a stranded family, a neighbour, a volunteer. No login. A volunteer will verify it.</p>
           <p class="opendata" data-i18n="openDataNote">Reports are published as open data (CC0, public domain) so relief can be coordinated. Never share a phone number publicly - it stays private and is shown only to a verifying volunteer.</p>
@@ -228,6 +227,7 @@
           <label data-i18n="whoAreYou">Who are you?</label>
           <select id="n_kind"><option value="affected" data-i18n="affected">I'm affected / here</option><option value="witness" selected data-i18n="witness">I know this is true</option><option value="volunteer" data-i18n="volSelf">I'm a volunteer</option></select>
           <label data-i18n="contactOpt">Contact phone (optional)</label><input id="n_contact" />
+          <button class="btn ghost" id="cert_offer" data-i18n="certOffer" hidden>View volunteer certificate</button>
           <button class="btn warn" id="n_submit" data-i18n="postNeed">🆘 Post this need</button>
         </section>
 
@@ -386,7 +386,7 @@
     </div>
   </div>
 
-  <!-- Public transparency feed -->
+  <!-- Optional volunteer certificate -->
   <div class="modal" id="certModal">
     <div class="modal-card" style="text-align:center;max-width:420px">
       <h2 id="certTitle" data-i18n="certTitleFirst">🎉 You just became a Banpani volunteer!</h2>
@@ -406,6 +406,7 @@
     </div>
   </div>
 
+  <!-- Public transparency feed -->
   <div class="modal" id="activityModal">
     <div class="modal-card">
       <h2 id="actTitle" data-i18n="activityTitle">🧾 Live activity</h2>
@@ -415,7 +416,7 @@
     </div>
   </div>
 
-  <!-- First-visit welcome + tutorial video -->
+  <!-- On-demand guide and tutorial video -->
   <div class="modal" id="tutorialModal">
     <div class="modal-card">
       <h2 data-i18n="welcomeTitle">Welcome to Banpani 🌊</h2>
