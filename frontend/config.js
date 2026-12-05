@@ -7,7 +7,7 @@ window.BANPANI = {
   // labels, so we overlay the matching "Reference" layer for place names.
   TILE_URL: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
   TILE_LABELS: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-  TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/parthajy/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
+  TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
   TILE_MAXZOOM: 16,   // Esri dark-gray canvas is native to z16; we upscale above that
   // If the pretty basemap ever fails (outage / policy change), fall back to plain OpenStreetMap so the
   // map still WORKS. Functionality over looks.

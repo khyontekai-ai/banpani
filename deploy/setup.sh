@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Banpani one-shot deploy / update script. Run as root on a fresh Ubuntu droplet:
-#   curl -fsSL https://raw.githubusercontent.com/parthajy/banpani/main/deploy/setup.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/khyontekai-ai/banpani/main/deploy/setup.sh | bash
 # Re-running it later pulls the latest code and restarts (safe & idempotent).
 set -euo pipefail
 
-REPO="https://github.com/parthajy/banpani.git"
+REPO="https://github.com/khyontekai-ai/banpani.git"
 DIR="/opt/banpani"
 
 echo "==> Installing Node 22, git, nginx"
