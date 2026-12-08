@@ -15,6 +15,7 @@ export const db = new DatabaseSync(DB_PATH);
 // Durability + concurrency-friendliness for a single-file DB under a web server.
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
+db.exec('PRAGMA secure_delete = ON;');
 db.exec(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
 
 // Migrations for the live DB (CREATE TABLE IF NOT EXISTS won't add columns to existing tables).
@@ -38,7 +39,14 @@ for (const stmt of [
   "ALTER TABLE flood_reports ADD COLUMN kind TEXT NOT NULL DEFAULT 'flood'",   // flood | wind | surge - lets a storm mark wind AND surge separately
   'ALTER TABLE events ADD COLUMN dormant_at TEXT',    // when an event auto-stopped (45d idle); 15d reopen window
   'ALTER TABLE events ADD COLUMN archived_at TEXT',   // when an event was archived (permanent record)
+  'ALTER TABLE votes ADD COLUMN ip_hash TEXT',
 ]) { try { db.exec(stmt); } catch { /* column already exists */ } }
+
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_network
+  ON votes(target_type, target_id, ip_hash, category) WHERE ip_hash IS NOT NULL`);
+// Start the retention clock for older archived events whose closure date was never recorded.
+db.prepare("UPDATE events SET archived_at=? WHERE status='archived' AND archived_at IS NULL")
+  .run(new Date().toISOString());
 
 // Assam is event #1. Create it once (idempotent) and adopt every pre-existing coordination
 // row that has no event yet, so nothing is orphaned when events become first-class.
@@ -60,6 +68,24 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const one = (sql, ...p) => db.prepare(sql).get(...p);
 export const run = (sql, ...p) => db.prepare(sql).run(...p);
+
+export function recordVote(targetType, targetId, device, ipHash, category, value) {
+  return run(`INSERT INTO votes(created_at,target_type,target_id,device,category,value,ip_hash)
+    VALUES(?,?,?,?,?,?,?)
+    ON CONFLICT(target_type,target_id,device,category) DO UPDATE
+      SET value=excluded.value, created_at=excluded.created_at, ip_hash=excluded.ip_hash
+      WHERE (votes.ip_hash IS NULL OR votes.ip_hash=excluded.ip_hash) AND NOT EXISTS (
+        SELECT 1 FROM votes other WHERE other.target_type=excluded.target_type
+          AND other.target_id=excluded.target_id AND other.category=excluded.category
+          AND other.ip_hash=excluded.ip_hash AND other.device!=excluded.device
+      )
+    ON CONFLICT DO NOTHING`, now(), targetType, targetId, device, category, value, ipHash).changes > 0;
+}
+
+export function countVotes(targetType, targetId, category) {
+  return one('SELECT COUNT(ip_hash) AS n FROM votes WHERE target_type=? AND target_id=? AND category=?',
+    targetType, targetId, category).n;
+}
 
 // JSON columns are stored as text; parse on the way out.
 export function parseRow(row, jsonCols = []) {
@@ -84,9 +110,9 @@ export const THRESH = {
 // Reports decorated with vote tallies + a DERIVED trust/status (computed, never stored).
 export function decoratedReports() {
   const rows = all(`SELECT r.*,
-    (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='trust' AND v.value='confirm') AS nc,
-    (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='trust' AND v.value='false')   AS nf,
-    (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='resolve') AS nr
+    (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='trust' AND v.value='confirm') AS nc,
+    (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='trust' AND v.value='false')   AS nf,
+    (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='report' AND v.target_id=r.id AND v.category='resolve') AS nr
     FROM reports r WHERE r.hidden=0`);
   return rows.map(r => {
     const o = parseRow(r, ['items']);
@@ -103,8 +129,8 @@ export function decoratedReports() {
 
 export function decoratedNgos() {
   const rows = all(`SELECT n.*,
-    (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='ngo' AND v.target_id=n.id AND v.category='endorse' AND v.value='yes')  AS endorsements,
-    (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='ngo' AND v.target_id=n.id AND v.category='endorse' AND v.value='fake') AS fakes
+    (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='ngo' AND v.target_id=n.id AND v.category='endorse' AND v.value='yes')  AS endorsements,
+    (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='ngo' AND v.target_id=n.id AND v.category='endorse' AND v.value='fake') AS fakes
     FROM ngos n WHERE n.hidden=0`);
   return rows.map(r => {
     const o = parseRow(r, ['focus']);

@@ -2,7 +2,7 @@
 // carries event_id. A report creates-or-joins an event, so every place with activity has a
 // live coordination space immediately - no waiting to "graduate" (graduation only affects
 // SEO/discovery via `promoted`). Each event enables a recipe of modules per disaster family.
-import { all, one, run, now, decoratedReports } from './db.js';
+import { all, one, run, now, decoratedReports, recordVote, countVotes } from './db.js';
 import { familyOf, DISASTERS, TYPE_NEEDS } from './disasters.js';
 
 export const slugify = s => (String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 50) || 'area');
@@ -34,7 +34,7 @@ export const RECIPES = {
 function counts(eventId) {
   const r = one('SELECT COUNT(*) n, COALESCE(SUM(people),0) p FROM reports WHERE hidden=0 AND event_id=?', eventId);
   const fr = one("SELECT COUNT(*) n FROM flood_reports WHERE hidden=0 AND severity!='receded' AND event_id=?", eventId);
-  const conf = one("SELECT COUNT(*) n FROM votes v JOIN reports r ON v.target_id=r.id WHERE v.target_type='report' AND v.category='trust' AND v.value='confirm' AND r.event_id=?", eventId);
+  const conf = one("SELECT COUNT(*) n FROM votes v JOIN reports r ON v.target_id=r.id WHERE v.target_type='report' AND v.category='trust' AND v.value='confirm' AND v.ip_hash IS NOT NULL AND r.event_id=?", eventId);
   return { reports: (r?.n || 0) + (fr?.n || 0), people: r?.p || 0, confirmations: conf?.n || 0 };
 }
 
@@ -57,8 +57,8 @@ export function lastActivityAt(eventId) {
   }
   return best;
 }
-const overVotes = id => one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='event' AND target_id=? AND category='over'", id)?.c || 0;
-const reopenVotes = id => one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='event' AND target_id=? AND category='reopen'", id)?.c || 0;
+const overVotes = id => countVotes('event', id, 'over');
+const reopenVotes = id => countVotes('event', id, 'reopen');
 
 // Run periodically (on boot + every few hours): stop idle events, archive dormant ones past the window.
 export function sweepLifecycle() {
@@ -75,23 +75,21 @@ export function sweepLifecycle() {
   }
 }
 
-// Community vote that a response is over. 100 distinct devices -> archived now. Returns {archived, votes}.
-export function voteOver(eventId, device) {
+// Community vote that a response is over. 100 eligible votes archive it.
+export function voteOver(eventId, device, ipHash) {
   const e = one("SELECT id,source,status FROM events WHERE id=? AND hidden=0", eventId);
   if (!e || e.source === 'assam' || e.source === 'demo' || e.status === 'archived') return { ok: false };
-  run(`INSERT INTO votes(created_at,target_type,target_id,device,category,value) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(target_type,target_id,device,category) DO NOTHING`, now(), 'event', eventId, device, 'over', 'yes');
+  recordVote('event', eventId, device, ipHash, 'over', 'yes');
   const votes = overVotes(eventId);
   if (votes >= LIFECYCLE.OVER_VOTES) { run("UPDATE events SET status='archived', archived_at=? WHERE id=?", now(), eventId); return { ok: true, archived: true, votes }; }
   return { ok: true, archived: false, votes, need: LIFECYCLE.OVER_VOTES };
 }
 
-// Community vote to reopen a dormant response. 10 distinct devices -> active. Returns {reopened, votes}.
-export function voteReopen(eventId, device) {
+// Community vote to reopen a dormant response. 10 eligible votes activate it again.
+export function voteReopen(eventId, device, ipHash) {
   const e = one("SELECT id,status FROM events WHERE id=? AND hidden=0", eventId);
   if (!e || e.status !== 'dormant') return { ok: false };
-  run(`INSERT INTO votes(created_at,target_type,target_id,device,category,value) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(target_type,target_id,device,category) DO NOTHING`, now(), 'event', eventId, device, 'reopen', 'yes');
+  recordVote('event', eventId, device, ipHash, 'reopen', 'yes');
   const votes = reopenVotes(eventId);
   if (votes >= LIFECYCLE.REOPEN_VOTES) { run("UPDATE events SET status='active', dormant_at=NULL WHERE id=?", eventId); return { ok: true, reopened: true, votes }; }
   return { ok: true, reopened: false, votes, need: LIFECYCLE.REOPEN_VOTES };

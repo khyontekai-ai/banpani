@@ -4,13 +4,15 @@ After=network.target
 
 [Service]
 Type=simple
+User=banpani
+Group=banpani
 WorkingDirectory=/opt/banpani
 EnvironmentFile=/etc/banpani.env
 ExecStart=/usr/bin/node --experimental-sqlite server/server.js
 Restart=always
 RestartSec=3
-# Runs as root for a simple single-purpose droplet. To harden later, create a
-# dedicated 'banpani' user, chown /opt/banpani to it, and set User/Group here.
+NoNewPrivileges=true
+UMask=0027
 
 [Install]
 WantedBy=multi-user.target

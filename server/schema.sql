@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS photos (
 );
 CREATE INDEX IF NOT EXISTS idx_photos ON photos(created_at, hidden);
 
--- VOTES: the community-consensus trust layer. No accounts - one device, one vote per
+-- VOTES: the community-consensus trust layer. One vote per device and network per
 -- (target, category). Reports become confirmed/hidden and NGOs earn a badge purely by
 -- how many DIFFERENT people vouch. Derivation happens on read (see db.js).
 CREATE TABLE IF NOT EXISTS votes (
@@ -144,9 +144,18 @@ CREATE TABLE IF NOT EXISTS votes (
   device      TEXT NOT NULL,
   category    TEXT NOT NULL,   -- trust | resolve | endorse
   value       TEXT NOT NULL,   -- trust: confirm|false · resolve: yes · endorse: yes|fake
+  ip_hash     TEXT,
   UNIQUE(target_type, target_id, device, category)
 );
 CREATE INDEX IF NOT EXISTS idx_votes ON votes(target_type, target_id, category, value);
+
+CREATE TABLE IF NOT EXISTS request_limits (
+  scope TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_request_limits_scope ON request_limits(scope, actor, created_at);
+CREATE INDEX IF NOT EXISTS idx_request_limits_expiry ON request_limits(created_at);
 
 -- MESSAGES: people can reach the maintainers privately (ask a question, report an issue)
 -- WITHOUT any phone number being exposed either way. Read from the maintenance page.
