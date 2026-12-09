@@ -34,6 +34,7 @@ header button.link{cursor:pointer;font-family:inherit}
 .hdr-actions .ic-btn:hover{background:var(--panel2)}
 .hdr-actions .ic-btn .t{display:inline}
 .hdr-actions .ic-btn .e{font-size:16px;width:24px;text-align:center;flex:0 0 auto}
+.hdr-actions .menu-credit{opacity:.7;font-size:11px;padding:9px 12px;line-height:1.4}
 .hamburger{display:inline-flex;align-items:center;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:7px 11px;font-size:16px;line-height:1;cursor:pointer}
 .hlp{position:relative}
 .helpmenu{display:none;position:absolute;right:0;top:110%;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;z-index:1000;min-width:180px}

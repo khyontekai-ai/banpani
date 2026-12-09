@@ -29,7 +29,7 @@
     <div class="in">
       <h1>Privacy Policy</h1>
       <p>Banpani is built so that people can be helped without being exposed. This page states exactly what is collected, why, and what never leaves the system.</p>
-      <div class="updated">Last updated: August 2026</div>
+      <div class="updated">Last updated: December 2026</div>
     </div>
   </div>
 
@@ -58,7 +58,7 @@
     <main class="content">
       <section id="summary">
         <h2><span class="n">1.</span> The short version</h2>
-        <div class="note">No accounts, no logins, no names required. The public map shows needs and places, never people. Phone numbers are optional, never shown publicly, and never included in any download or interface response. Money is never collected or displayed. Everything here can be checked against the open source code.</div>
+        <div class="note">Aarhi Impact Foundation (AIF) operates Banpani. You can use the public map and submit a report without creating an account. A phone number is optional. The public map masks contact numbers, and only verified responders can request full report and offer contacts.</div>
       </section>
 
       <section id="collect">
@@ -69,7 +69,8 @@
           <li><dfn>Photographs</dfn> you choose to upload as evidence of the situation or of relief work. The location information (GPS data) is removed from every photo, in your browser, before it is uploaded.</li>
           <li><dfn>Offers, blocked roads, facility status, hazards, escape routes,</dfn> and similar map markers that you add to help coordinate.</li>
           <li><dfn>Convoy, drop-off, and organisation listings</dfn> submitted by relief groups, including the group name they enter, which is public by design.</li>
-          <li><dfn>Verification votes</dfn> (confirm, delivered, not real, flag), limited to one per device per item.</li>
+          <li><dfn>Verification votes</dfn> (confirm, delivered, not real, flag), limited to one per device and network per item and vote type. We use a keyed hash of the network address for vote checks and rate limits.</li>
+          <li><dfn>Messages to the Banpani team</dfn> and any name or reply address you choose to include. The team uses them to respond to your request.</li>
           <li><dfn>A volunteer email address,</dfn> only if you sign up on the volunteer page. It is stored encrypted and used only to contact you if a disaster is confirmed near you. See <a href="#retention">retention</a> and <a href="#rights">your rights</a> below.</li>
         </ul>
       </section>
@@ -82,7 +83,8 @@
       <section id="public">
         <h2><span class="n">4.</span> What is public and what is not</h2>
         <p><dfn>Public:</dfn> the location and content of reports, hazard areas, coverage, drop-off points, organisation listings, photographs, and an activity log where each participant appears only as an anonymous identifier.</p>
-        <p><dfn>Never public:</dfn> phone numbers, names (we do not ask for them on reports), volunteer email addresses, and network (IP) addresses. Phone numbers are excluded from all bulk data, downloads, and interface responses. A number can be revealed only one at a time, through a recorded request, when a volunteer actually needs to coordinate about that report, and every such access is logged.</p>
+        <p><dfn>Contact details:</dfn> Public downloads and bulk responses exclude full numbers from dedicated contact fields. AIF can give verified NGOs and volunteers credentials to reveal full report or offer contacts one at a time for relief coordination. Reveals are logged and limited per responder and network. Please keep names, phone numbers, and other personal details out of public descriptions and photos.</p>
+        <p><dfn>Private:</dfn> Volunteer email addresses and messages sent to the Banpani team are restricted to authorised maintainers. The Banpani application stores network hashes for abuse prevention.</p>
       </section>
 
       <section id="consent">
@@ -97,7 +99,7 @@
 
       <section id="opendata">
         <h2><span class="n">7.</span> Open data</h2>
-        <p>Because Banpani only works if everyone can see the same picture, the non-personal data (needs, hazard extent, coverage, listings, photographs) is open, and dedicated to the public domain under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">Creative Commons Zero (CC0 1.0)</a>. It can be read by anyone through the public interface and the periodic <a href="/report.html">situation report</a>, and reused for any purpose. Personal identifiers are stripped from all of it by design.</p>
+        <p>Non-personal map data is dedicated to the public domain under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">Creative Commons Zero (CC0 1.0)</a>. It is available through the public map and the <a href="/report.html">situation report</a>. This dedication applies to non-personal data.</p>
       </section>
 
       <section id="money">
@@ -108,27 +110,27 @@
       <section id="retention">
         <h2><span class="n">9.</span> How long we keep it</h2>
         <p>Reports and coverage data are kept for the duration of the disaster response and its recovery phase, because a record of who was helped, and where, matters for accountability. This record then moves into a public archive.</p>
-        <p>Phone numbers are deleted once the response has wound down, and in any case within three months of submission. Volunteer email addresses are kept until you ask to be removed, or until you tell us you no longer wish to be contacted.</p>
+        <p>The live database clears dedicated contact fields 30 days after a linked response is archived. For contact records without a linked response, it clears the field 30 days after submission. Restricted backups may retain copies according to a separate backup schedule. You can ask AIF to remove your volunteer email address or withdraw from the registry.</p>
       </section>
 
       <section id="rights">
         <h2><span class="n">10.</span> Your rights</h2>
-        <p>If you want a report, a photograph, a phone number, or your volunteer sign-up removed, whether it is yours or one concerning you, use the Contact form on the map, or email the address in the <a href="#contact">Contact</a> section below. A maintainer will act on it. You do not need to prove anything elaborate. If a reasonable person would want it gone, it goes.</p>
+        <p>Contact AIF to ask about personal data concerning you, request a correction or removal, withdraw your consent, or raise a privacy concern. Include a report link or other reference if you have one. AIF may ask for enough information to verify the request before acting on it.</p>
       </section>
 
       <section id="where">
         <h2><span class="n">11.</span> Where the data lives</h2>
-        <p>The database runs on a single server operated by the maintainer, and the static site is served through a content delivery network. The full source code is open, so every claim on this page can be checked against what the system actually does: <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">github.com/khyontekai-ai/banpani</a>.</p>
+        <p>The Banpani database runs on a server operated by Aarhi Impact Foundation. The project’s source code and deployment documentation are available at <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">github.com/khyontekai-ai/banpani</a>.</p>
       </section>
 
       <section id="law">
         <h2><span class="n">12.</span> Applicable law</h2>
-        <p>Banpani is operated from India and handles personal data in line with the Digital Personal Data Protection Act, 2023, and the Information Technology Act, 2000. The same privacy-by-design principles, namely data minimisation and purpose limitation, align with the General Data Protection Regulation (GDPR), so that redeployments of this open-source code elsewhere start from a compliant baseline.</p>
+        <p>Aarhi Impact Foundation operates Banpani from India. You can use the contact details below to ask how AIF handles your personal data or to raise a concern under applicable privacy law.</p>
       </section>
 
       <section id="children">
         <h2><span class="n">13.</span> Children</h2>
-        <p>Banpani is a general-purpose relief tool and is not directed at children. It does not knowingly collect personal information from children. Because there are no accounts and no profiles, and because the only optional personal detail is a phone number or a volunteer email given by the person submitting it, the service collects no more from a child than from anyone else. If you believe a child's personal information has been submitted and should be removed, contact us and we will remove it.</p>
+        <p>Banpani is a general-purpose relief tool. If you believe someone submitted a child's personal information, use the privacy contact below to request its removal.</p>
       </section>
 
       <section id="changes">
@@ -138,7 +140,7 @@
 
       <section id="contact">
         <h2><span class="n">15.</span> Contact</h2>
-        <p>For any privacy question or request, email the Banpani team at <a href="mailto:contact@khyontekai.com">contact@khyontekai.com</a>, or use the Contact button on the <a href="/">map</a>. No phone numbers are shown to anyone.</p>
+        <p>For privacy questions and data requests, contact Aarhi Impact Foundation at <a href="mailto:info@aarhiimpactfoundation.org">info@aarhiimpactfoundation.org</a>.</p>
         <a class="backtop" href="#">Back to top</a>
       </section>
     </main>
@@ -146,7 +148,7 @@
 
   <div class="doc-footer">
     <div class="in">
-      Banpani is free, open source, and owned by no one. Software under the MIT License. Community data under CC0 1.0. Made by Partha Borthakur and volunteers.
+      Banpani is free and open source. Software under the MIT License. Public map data under CC0 1.0. Owned and run by Aarhi Impact Foundation, with technology partner Khyontek AI.
       <div class="row">
         <a href="/">Live map</a>
         
@@ -157,7 +159,7 @@
         <a href="/volunteers">Volunteer</a>
         <a href="/about.html">About</a>
         <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">GitHub</a>
-        <a href="mailto:contact@khyontekai.com">Email</a>
+        <a href="mailto:info@aarhiimpactfoundation.org">Email</a>
         <a href="https://www.linkedin.com/company/banpani" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://www.facebook.com/banpaniorg" target="_blank" rel="noopener">Facebook</a>
       </div>
