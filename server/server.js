@@ -1,19 +1,19 @@
 // Banpani API + static server. Node built-in http/sqlite only - no deps.
 //   node --experimental-sqlite server/server.js
-// Env: PORT (8080), BANPANI_ADMIN_KEY (maintenance only), BANPANI_DB.
+// Env: PORT (8080), BANPANI_ADMIN_KEY (required), BANPANI_DB.
 //
 // Trust model: NO accounts. Anyone can report; the community verifies by consensus
-// (see db.js THRESH). Victim contact numbers are NEVER in bulk responses - revealed
-// one-at-a-time via /api/reports/:id/contact and logged.
+// (see db.js THRESH). Only approved responders can reveal a full contact.
 
+import { ADMIN_KEY } from './security-config.js';
 import http from 'node:http';
-import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, extname } from 'node:path';
-import { db, all, one, run, now, today, parseRows, decoratedReports, decoratedNgos } from './db.js';
+import { db, all, one, run, now, today, parseRows, decoratedReports, decoratedNgos, recordVote, countVotes } from './db.js';
+import { ipHash, maskedContact, responderAccessEnabled, responderId, allowRequest, pruneRequestLimits, purgeExpiredContacts } from './traffic.js';
 import { buildReport } from './report.js';
 import { updateWeather } from './weather.js';
 import { refreshFloodAuto, getFloodAuto } from './flood-auto.js';
@@ -31,14 +31,13 @@ import { volunteersEnabled, validEmail, addVolunteer, volunteerSummary, listVolu
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FRONTEND = join(__dirname, '..', 'frontend');
 const PORT = process.env.PORT || 8080;
-const ADMIN_KEY = process.env.BANPANI_ADMIN_KEY || 'change-me-in-production';
 const UPLOADS = process.env.BANPANI_UPLOADS || join(__dirname, '..', 'uploads');
 try { mkdirSync(UPLOADS, { recursive: true }); } catch {}
 
 /* ----------------------------- helpers ----------------------------- */
 const json = (res, code, obj) => {
   res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*',
-    'access-control-allow-headers': 'content-type,x-admin-key',
+    'access-control-allow-headers': 'content-type,x-admin-key,authorization',
     'access-control-allow-methods': 'GET,POST,OPTIONS' });
   res.end(JSON.stringify(obj));
 };
@@ -64,14 +63,6 @@ const num = v => (v == null || v === '' || isNaN(+v) ? null : +v);
 const dev = b => str(b.device, 80) || 'anon';
 const isAdmin = req => req.headers['x-admin-key'] && req.headers['x-admin-key'] === ADMIN_KEY;
 
-// IP is HASHED, never stored raw and never shown publicly. It exists only to detect
-// abuse (a hash repeating a lot) and to derive an anonymous per-actor id for the public
-// transparency feed. Salt = admin key (secret, per-deploy) unless overridden.
-const IP_SALT = process.env.BANPANI_IP_SALT || ('salt:' + ADMIN_KEY);
-// cf-connecting-ip is the real visitor behind Cloudflare; fall back to the usual headers / socket so
-// rate-limits + IP hashing keep working per-user whether or not a CDN is in front.
-const clientIp = req => (req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim();
-const ipHash = req => createHash('sha256').update(IP_SALT + '|' + clientIp(req)).digest('hex');
 // Comprehensive action log. Every write goes through this. `area` is a coarse public
 // label (place name / rounded location); nothing sensitive (no raw IP, no phone) is stored.
 const log = (req, kind, target, { detail = null, device = null, area = null, mode = 'relief', event_id = null } = {}) =>
@@ -82,6 +73,49 @@ const coarse = (lat, lng) => (lat != null && lng != null) ? `${(+lat).toFixed(2)
 /* -------------------------------- routes -------------------------------- */
 const routes = [];
 const on = (m, p, h) => routes.push({ method: m, path: p, handler: h });
+const publicContact = row => ({ ...row, contact: maskedContact(row.contact) });
+const activeContactEvent = id => !id || one("SELECT id FROM events WHERE id=? AND hidden=0 AND status IN ('active','dormant')", id);
+
+function rateLimited(res) {
+  res.setHeader('Retry-After', '3600');
+  return json(res, 429, { error: 'Hourly limit reached. Please try again later.' });
+}
+
+const voteRoutes = new Set([
+  '/api/events/:slug/flag', '/api/events/:slug/over', '/api/events/:slug/reopen',
+  '/api/flood-reports/:id/status', '/api/photos/:id/flag', '/api/evac/:id/close',
+  '/api/blocked/:id/clear', '/api/offers/:id/gone', '/api/reports/:id/vote',
+  '/api/reports/:id/dispute', '/api/ngos/:id/endorse',
+]);
+
+function acceptSubmission(req, path) {
+  const network = ipHash(req);
+  const vote = voteRoutes.has(path);
+  return allowRequest('form:' + path, network, vote ? 20 : 10)
+    && (!vote || allowRequest('votes', network, 30))
+    && allowRequest('forms', network, 60);
+}
+
+function registerContactRoutes(path, loadContact, target, kind) {
+  on('GET', path, (req, res, params) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!allowRequest('masked-contact', ipHash(req), 30)) return rateLimited(res);
+    const row = loadContact(params.id);
+    if (!row) return json(res, 404, { error: 'not found' });
+    json(res, 200, { contact: maskedContact(row.contact), masked: true, responder_access: responderAccessEnabled });
+  });
+  on('POST', path, (req, res, params) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!allowRequest('contact-network', ipHash(req), 30)) return rateLimited(res);
+    const responder = responderId(req);
+    if (!responder) return json(res, 403, { error: 'A verified responder credential is required.' });
+    if (!allowRequest('contact-responder', responder, 10)) return rateLimited(res);
+    const row = loadContact(params.id);
+    if (!row) return json(res, 404, { error: 'not found' });
+    if (row.contact) log(req, kind, target + ':' + params.id, { area: row.area });
+    json(res, 200, { contact: row.contact || null, masked: false });
+  });
+}
 
 // Public read - everything the map needs, with victim contact stripped out.
 // A 4s in-memory micro-cache absorbs traffic spikes (e.g. the FB ad) so a burst can't
@@ -98,13 +132,13 @@ on('GET', '/api/state', (req, res, params, url) => {
     .map(({ contact, device, ...r }) => ({ ...r, has_contact: !!contact }));
   const s = JSON.stringify({
     reports,
-    routes: parseRows(all('SELECT * FROM routes WHERE hidden=0' + A + ' ORDER BY created_at DESC'), ['items']),
-    collection_points: parseRows(all('SELECT * FROM collection_points WHERE hidden=0 AND active=1' + A), ['accepts']),
-    ngos: decoratedNgos(),
+    routes: parseRows(all('SELECT * FROM routes WHERE hidden=0' + A + ' ORDER BY created_at DESC'), ['items']).map(publicContact),
+    collection_points: parseRows(all('SELECT * FROM collection_points WHERE hidden=0 AND active=1' + A), ['accepts']).map(publicContact),
+    ngos: decoratedNgos().map(publicContact),
     flood_polygons: all('SELECT id,geojson,severity,note,source,created_at FROM flood_polygons WHERE hidden=0').map(r => ({ ...r, geojson: JSON.parse(r.geojson) })),
     photos: all('SELECT id,report_id,lat,lng,tag,mode,caption,file,created_at FROM photos WHERE hidden=0' + A + ' ORDER BY id DESC LIMIT 300').map(p => ({ ...p, url: '/uploads/' + p.file, file: undefined })),
     flood_reports: all(`SELECT id,place,lat,lng,severity,kind,created_at,updated_at,
-      (SELECT COUNT(DISTINCT device) FROM votes v WHERE v.target_type='flood' AND v.target_id=f.id AND v.category='clear') AS clears
+      (SELECT COUNT(ip_hash) FROM votes v WHERE v.target_type='flood' AND v.target_id=f.id AND v.category='clear') AS clears
       FROM flood_reports f WHERE hidden=0 AND severity!='receded'${A} ORDER BY COALESCE(updated_at,created_at) DESC LIMIT 500`),
     // event-only modules - scoped to the event; empty on the homepage (Assam classic map) so a
     // growing world of offers/facilities/etc. never bloats or leaks into the homepage payload
@@ -187,7 +221,7 @@ on('POST', '/api/events/:slug/flag', async (req, res, params) => {
   const e = one('SELECT id,lat,lng FROM events WHERE slug=? AND hidden=0', params.slug);
   if (!e) return json(res, 404, { error: 'no such event' });
   castVote(req, 'event', e.id, dev(b), 'flag', 'yes', coarse(e.lat, e.lng));
-  const flags = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='event' AND target_id=? AND category='flag'", e.id).c;
+  const flags = countVotes('event', e.id, 'flag');
   if (flags >= 3) { run('UPDATE events SET hidden=1 WHERE id=?', e.id); return json(res, 200, { hidden: true, flags }); }
   json(res, 200, { hidden: false, flags });
 });
@@ -197,7 +231,7 @@ on('POST', '/api/events/:slug/over', async (req, res, params) => {
   const b = await readBody(req);
   const e = one('SELECT id,lat,lng FROM events WHERE slug=? AND hidden=0', params.slug);
   if (!e) return json(res, 404, { error: 'no such event' });
-  const r = voteOver(e.id, dev(b));
+  const r = voteOver(e.id, dev(b), ipHash(req));
   if (!r.ok) return json(res, 400, { error: 'cannot mark this response over' });
   log(req, 'event_over', 'event:' + e.id, { device: dev(b), area: coarse(e.lat, e.lng) });
   json(res, 200, r);
@@ -206,7 +240,7 @@ on('POST', '/api/events/:slug/reopen', async (req, res, params) => {
   const b = await readBody(req);
   const e = one('SELECT id,lat,lng FROM events WHERE slug=? AND hidden=0', params.slug);
   if (!e) return json(res, 404, { error: 'no such event' });
-  const r = voteReopen(e.id, dev(b));
+  const r = voteReopen(e.id, dev(b), ipHash(req));
   if (!r.ok) return json(res, 400, { error: 'this response is not dormant' });
   log(req, 'event_reopen', 'event:' + e.id, { device: dev(b), area: coarse(e.lat, e.lng) });
   json(res, 200, r);
@@ -303,13 +337,8 @@ on('GET', '/api/admin/messages', (req, res) => {
   json(res, 200, all('SELECT * FROM messages ORDER BY id DESC LIMIT 200'));
 });
 
-// Reveal one victim contact on demand (kept out of bulk data; every reveal is logged).
-on('GET', '/api/reports/:id/contact', (req, res, params) => {
-  const r = one('SELECT contact,place FROM reports WHERE id=? AND hidden=0', params.id);
-  if (!r) return json(res, 404, { error: 'not found' });
-  log(req, 'contact_reveal', 'report:' + params.id, { area: r.place });
-  json(res, 200, { contact: r.contact || null });
-});
+registerContactRoutes('/api/reports/:id/contact', id =>
+  one('SELECT contact,place AS area FROM reports WHERE id=? AND hidden=0', id), 'report', 'contact_reveal');
 
 /* --- public writes (no login) --- */
 on('POST', '/api/reports', async (req, res) => {
@@ -319,6 +348,7 @@ on('POST', '/api/reports', async (req, res) => {
   const dtype = str(b.disaster_type, 40) || 'flood';
   // every report lives in an event: honor an explicit event_id (added on an event page), else create-or-join
   const eventId = num(b.event_id) || createOrJoinEvent(num(b.lat), num(b.lng), dtype, str(b.place), dev(b));
+  if (!activeContactEvent(eventId)) return json(res, 400, { error: 'event is closed or unavailable' });
   const r = run(`INSERT INTO reports(created_at,place,lat,lng,items,people,details,contact,reporter_kind,mode,disaster_type,event_id,device)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, now(), str(b.place), num(b.lat), num(b.lng), jarr(b.items),
     num(b.people), str(b.details, 1000), str(b.contact, 60),
@@ -330,9 +360,11 @@ on('POST', '/api/reports', async (req, res) => {
 on('POST', '/api/routes', async (req, res) => {
   const b = await readBody(req);
   if (!str(b.name) || b.lat == null || b.lng == null) return json(res, 400, { error: 'name, lat, lng required' });
+  const eventId = num(b.event_id) || eventForLocation(num(b.lat), num(b.lng));
+  if (!activeContactEvent(eventId)) return json(res, 400, { error: 'event is closed or unavailable' });
   const r = run(`INSERT INTO routes(created_at,name,from_place,from_lat,from_lng,lat,lng,items,eta,contact,covered_date,event_id,device)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, now(), str(b.name), str(b.from_place), num(b.from_lat), num(b.from_lng),
-    num(b.lat), num(b.lng), jarr(b.items), str(b.eta, 120), str(b.contact, 60), str(b.covered_date, 10) || today(), (num(b.event_id) || eventForLocation(num(b.lat), num(b.lng))), dev(b));
+    num(b.lat), num(b.lng), jarr(b.items), str(b.eta, 120), str(b.contact, 60), str(b.covered_date, 10) || today(), eventId, dev(b));
   log(req, 'convoy', 'route:' + Number(r.lastInsertRowid), { device: dev(b), area: str(b.name, 120) });
   json(res, 201, { id: Number(r.lastInsertRowid) });
 });
@@ -340,9 +372,11 @@ on('POST', '/api/routes', async (req, res) => {
 on('POST', '/api/collection-points', async (req, res) => {
   const b = await readBody(req);
   if (!str(b.name) || b.lat == null || b.lng == null) return json(res, 400, { error: 'name, lat, lng required' });
+  const eventId = num(b.event_id) || eventForLocation(num(b.lat), num(b.lng));
+  if (!activeContactEvent(eventId)) return json(res, 400, { error: 'event is closed or unavailable' });
   const r = run(`INSERT INTO collection_points(created_at,name,lat,lng,accepts,hours,contact,org,event_id,device)
     VALUES(?,?,?,?,?,?,?,?,?,?)`, now(), str(b.name), num(b.lat), num(b.lng), jarr(b.accepts),
-    str(b.hours, 120), str(b.contact, 60), str(b.org), (num(b.event_id) || eventForLocation(num(b.lat), num(b.lng))), dev(b));
+    str(b.hours, 120), str(b.contact, 60), str(b.org), eventId, dev(b));
   log(req, 'drop_off', 'cp:' + Number(r.lastInsertRowid), { device: dev(b), area: str(b.name, 120) });
   json(res, 201, { id: Number(r.lastInsertRowid) });
 });
@@ -381,7 +415,7 @@ on('POST', '/api/flood-reports/:id/status', async (req, res, params) => {
   if (sev === 'receded') {
     // consensus clear: count distinct "clear" votes; needs 2
     castVote(req, 'flood', +params.id, device, 'clear', 'yes', f.place || coarse(f.lat, f.lng));
-    const clears = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='flood' AND target_id=? AND category='clear'", params.id).c;
+    const clears = countVotes('flood', params.id, 'clear');
     if (clears >= 2) { run("UPDATE flood_reports SET severity='receded', updated_at=? WHERE id=?", now(), params.id); return json(res, 200, { cleared: true, clears }); }
     return json(res, 200, { cleared: false, clears });
   }
@@ -414,7 +448,7 @@ on('POST', '/api/photos/:id/flag', async (req, res, params) => {
   const b = await readBody(req);
   if (!one('SELECT id FROM photos WHERE id=?', params.id)) return json(res, 404, { error: 'not found' });
   castVote(req, 'photo', +params.id, dev(b), 'flag', 'yes');
-  const n = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='photo' AND target_id=? AND category='flag'", params.id).c;
+  const n = countVotes('photo', params.id, 'flag');
   if (n >= 2) run('UPDATE photos SET hidden=1 WHERE id=?', params.id);
   json(res, 200, { ok: true, hidden: n >= 2 });
 });
@@ -445,7 +479,7 @@ on('POST', '/api/evac/:id/close', async (req, res, params) => {
   const row = one('SELECT * FROM evac_routes WHERE id=? AND hidden=0', params.id);
   if (!row) return json(res, 404, { error: 'not found' });
   castVote(req, 'evac', +params.id, dev(b), 'close', 'yes', coarse(row.from_lat, row.from_lng));
-  const v = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='evac' AND target_id=? AND category='close'", params.id).c;
+  const v = countVotes('evac', params.id, 'close');
   if (v >= 2) { run('UPDATE evac_routes SET hidden=1 WHERE id=?', params.id); return json(res, 200, { closed: true, votes: v }); }
   json(res, 200, { closed: false, votes: v });
 });
@@ -466,7 +500,7 @@ on('POST', '/api/blocked/:id/clear', async (req, res, params) => {
   const row = one('SELECT * FROM blocked_roads WHERE id=? AND hidden=0', params.id);
   if (!row) return json(res, 404, { error: 'not found' });
   castVote(req, 'blocked', +params.id, dev(b), 'clear', 'yes', row.label || coarse(row.lat, row.lng));
-  const clears = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='blocked' AND target_id=? AND category='clear'", params.id).c;
+  const clears = countVotes('blocked', params.id, 'clear');
   if (clears >= 2) { run("UPDATE blocked_roads SET status='cleared', updated_at=? WHERE id=?", now(), params.id); return json(res, 200, { cleared: true, clears }); }
   json(res, 200, { cleared: false, clears });
 });
@@ -476,6 +510,7 @@ on('POST', '/api/offers', async (req, res) => {
   const b = await readBody(req);
   if (b.lat == null || b.lng == null) return json(res, 400, { error: 'lat, lng required' });
   const eid = num(b.event_id) || eventForLocation(num(b.lat), num(b.lng));
+  if (!activeContactEvent(eid)) return json(res, 400, { error: 'event is closed or unavailable' });
   const r = run('INSERT INTO offers(created_at,updated_at,event_id,lat,lng,kind,note,contact,device) VALUES(?,?,?,?,?,?,?,?,?)',
     now(), now(), eid, num(b.lat), num(b.lng), str(b.kind, 30) || 'other', str(b.note, 200), str(b.contact, 60), dev(b));
   log(req, 'offer', 'offer:' + Number(r.lastInsertRowid), { device: dev(b), detail: str(b.kind, 30), area: coarse(b.lat, b.lng), event_id: eid });
@@ -487,16 +522,14 @@ on('POST', '/api/offers/:id/gone', async (req, res, params) => {
   const row = one('SELECT * FROM offers WHERE id=? AND hidden=0', params.id);
   if (!row) return json(res, 404, { error: 'not found' });
   castVote(req, 'offer', +params.id, dev(b), 'gone', 'yes', coarse(row.lat, row.lng));
-  const g = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='offer' AND target_id=? AND category='gone'", params.id).c;
+  const g = countVotes('offer', params.id, 'gone');
   if (g >= 2) { run("UPDATE offers SET status='gone', updated_at=? WHERE id=?", now(), params.id); return json(res, 200, { gone: true, votes: g }); }
   json(res, 200, { gone: false, votes: g });
 });
-on('GET', '/api/offers/:id/contact', (req, res, params) => {
-  const row = one('SELECT contact,lat,lng FROM offers WHERE id=? AND hidden=0', params.id);
-  if (!row) return json(res, 404, { error: 'not found' });
-  log(req, 'offer_contact', 'offer:' + params.id, { area: coarse(row.lat, row.lng) });
-  json(res, 200, { contact: row.contact || null });
-});
+registerContactRoutes('/api/offers/:id/contact', id => {
+  const row = one('SELECT contact,lat,lng FROM offers WHERE id=? AND hidden=0', id);
+  return row && { contact: row.contact, area: coarse(row.lat, row.lng) };
+}, 'offer', 'offer_contact');
 
 /* ---- MODULE: facility status (open / limited / closed) ---- */
 const FAC_STATUS = s => (['open', 'limited', 'closed'].includes(s) ? s : 'open');
@@ -516,10 +549,9 @@ on('POST', '/api/facilities/:id/status', async (req, res, params) => {
 });
 
 function castVote(req, target_type, id, device, category, value, area, mode = 'relief') {
-  run(`INSERT INTO votes(created_at,target_type,target_id,device,category,value) VALUES(?,?,?,?,?,?)
-       ON CONFLICT(target_type,target_id,device,category) DO UPDATE SET value=excluded.value, created_at=excluded.created_at`,
-    now(), target_type, id, device, category, value);
-  log(req, 'vote', target_type + ':' + id, { device, detail: category + '=' + value, area: area || null, mode });
+  if (recordVote(target_type, id, device, ipHash(req), category, value)) {
+    log(req, 'vote', target_type + ':' + id, { device, detail: category + '=' + value, area: area || null, mode });
+  }
 }
 
 on('POST', '/api/reports/:id/vote', async (req, res, params) => {
@@ -554,7 +586,7 @@ on('POST', '/api/reports/:id/dispute', async (req, res, params) => {
   if (!rep) return json(res, 404, { error: 'not found' });
   if (!rep.adopted_by) return json(res, 400, { error: 'not adopted' });
   castVote(req, 'report', +params.id, dev(b), 'dispute', 'yes', rep.place, 'rehab');
-  const n = one("SELECT COUNT(DISTINCT device) c FROM votes WHERE target_type='report' AND target_id=? AND category='dispute'", params.id).c;
+  const n = countVotes('report', params.id, 'dispute');
   if (n >= 2) {
     run('UPDATE reports SET adopted_by=NULL, adopted_at=NULL WHERE id=?', params.id);
     run("DELETE FROM votes WHERE target_type='report' AND target_id=? AND category='dispute'", params.id); // reset so it can be re-adopted cleanly
@@ -606,7 +638,7 @@ on('GET', '/api/admin/audit', (req, res) => {
 function matchRoute(method, pathname) {
   for (const r of routes) {
     if (r.method !== method) continue;
-    if (!r.path.includes(':')) { if (r.path === pathname) return { handler: r.handler, params: {} }; continue; }
+    if (!r.path.includes(':')) { if (r.path === pathname) return { ...r, params: {} }; continue; }
     const rp = r.path.split('/'), pp = pathname.split('/');
     if (rp.length !== pp.length) continue;
     const params = {}; let ok = true;
@@ -614,7 +646,7 @@ function matchRoute(method, pathname) {
       if (rp[i].startsWith(':')) params[rp[i].slice(1)] = decodeURIComponent(pp[i]);
       else if (rp[i] !== pp[i]) { ok = false; break; }
     }
-    if (ok) return { handler: r.handler, params };
+    if (ok) return { ...r, params };
   }
   return null;
 }
@@ -811,7 +843,7 @@ const PRETTY = { '/': '/world.html', '/volunteers': '/volunteers.html',
   '/press': '/press.html', '/how-it-works': '/how-it-works.html', '/manifesto': '/manifesto.html', '/contributors': '/contributors.html',
   '/archive': '/archive.html', '/status': '/situation.html', '/situation': '/situation.html',
   '/sandbox': '/sandbox.html', '/experience': '/sandbox.html',
-  '/admin': '/admin.html', '/parthajy/admin': '/admin.html' };   // one admin, reachable at either path
+  '/admin': '/admin.html' };
 async function serveStatic(req, res, pathname) {
   countView(req, pathname);
   const full = normalize(join(FRONTEND, PRETTY[pathname] || pathname));
@@ -826,7 +858,7 @@ async function serveStatic(req, res, pathname) {
   } catch { json(res, 500, { error: 'read failed' }); }
 }
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return json(res, 204, {});
   // Canonical host: 301 www -> non-www so search engines see one site, not duplicate content.
@@ -837,6 +869,10 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       const m = matchRoute(req.method, url.pathname);
       if (!m) return json(res, 404, { error: 'no such endpoint' });
+      if (m.path.startsWith('/api/admin/')) res.setHeader('Cache-Control', 'private, no-store');
+      if (req.method === 'POST' && !m.path.endsWith('/contact') && !acceptSubmission(req, m.path)) {
+        return rateLimited(res);
+      }
       const r = await m.handler(req, res, m.params, url);
       if (req.method === 'POST') stateCache = null;   // a write happened - drop the /api/state micro-cache
       return r;
@@ -862,9 +898,9 @@ http.createServer(async (req, res) => {
     if (m) { const r = await m.handler(req, res, m.params, url); if (req.method === 'POST') stateCache = null; return r; }
     return await serveStatic(req, res, url.pathname);
   } catch (e) { console.error(e); json(res, 500, { error: 'server error', detail: String(e.message || e) }); }
-}).listen(PORT, process.env.BANPANI_HOST, () => {
-  console.log(`Banpani running -> http://localhost:${PORT}`);
-  if (ADMIN_KEY === 'change-me-in-production') console.warn('BANPANI_ADMIN_KEY not set (maintenance endpoints insecure).');
+});
+server.listen(PORT, process.env.BANPANI_HOST, () => {
+  console.log(`Banpani running -> http://${process.env.BANPANI_HOST || 'localhost'}:${server.address().port}`);
   // Auto weather advisory: refresh on boot + every 3h, so the corner panel is always
   // live with no admin action and no cron required (cron is still fine as a backup).
   updateWeather().catch(e => console.warn('weather update failed:', e.message));
@@ -875,6 +911,14 @@ http.createServer(async (req, res) => {
   // Pre-warm official GDACS signals so the world map is populated on first load.
   officialEvents().catch(() => {});
   // Event lifecycle: stop idle responses (45d) and archive dormant ones past the reopen window.
-  try { sweepLifecycle(); } catch (e) { console.warn('lifecycle sweep failed:', e.message); }
-  setInterval(() => { try { sweepLifecycle(); } catch {} }, 6 * 60 * 60 * 1000);
+  function maintenance() {
+    try {
+      sweepLifecycle();
+      purgeExpiredContacts();
+      pruneRequestLimits();
+      stateCache = null;
+    } catch (e) { console.warn('database maintenance failed:', e.message); }
+  }
+  maintenance();
+  setInterval(maintenance, 60 * 60 * 1000);
 });

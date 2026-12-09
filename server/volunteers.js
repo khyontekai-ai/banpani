@@ -5,12 +5,13 @@
 // server decrypts them so you can see the list in one place - simple, one login, no extra password.
 // (Victim phone numbers are protected far more strictly and separately; these are volunteer emails.)
 import { createCipheriv, createDecipheriv, scryptSync, randomBytes } from 'node:crypto';
+import { ADMIN_KEY } from './security-config.js';
 import { all, one, run, now } from './db.js';
 
 // Email-encryption key derives from a STABLE secret (BANPANI_VOL_KEY), independent of the admin
 // login - so changing the maintenance password never scrambles stored emails. Falls back to the
 // admin key only if VOL_KEY isn't set (safe while there are no volunteers yet).
-const VOL_KEY = process.env.BANPANI_VOL_KEY || process.env.BANPANI_ADMIN_KEY || 'change-me-in-production';
+const VOL_KEY = process.env.BANPANI_VOL_KEY || ADMIN_KEY;
 const EKEY = scryptSync(VOL_KEY, 'banpani-volunteer-emails-v1', 32);   // 32-byte AES key
 
 export const volunteersEnabled = () => true;   // always on - no separate setup step

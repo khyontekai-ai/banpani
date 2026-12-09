@@ -72,11 +72,13 @@ run(`INSERT INTO flood_polygons(created_at,geojson,severity,note,source)
   'high', 'Ward 3-5 chest-deep, reported by ground volunteers', 'community');
 
 // Community-consensus votes - so the demo shows how reports reach "confirmed" (3 confirms)
-// and NGOs earn the badge (5 endorsements). Each vote is from a distinct device.
+// and NGOs earn the badge (5 endorsements). Each synthetic vote has its own device and network.
 const vote = (type, id, category, value, n) => {
-  for (let i = 0; i < n; i++)
-    run(`INSERT OR IGNORE INTO votes(created_at,target_type,target_id,device,category,value) VALUES(?,?,?,?,?,?)`,
-      now(), type, id, 'seed-dev-' + type + id + '-' + category + '-' + i, category, value);
+  for (let i = 0; i < n; i++) {
+    const device = `seed-dev-${type}-${id}-${category}-${i}`;
+    run(`INSERT OR IGNORE INTO votes(created_at,target_type,target_id,device,category,value,ip_hash) VALUES(?,?,?,?,?,?,?)`,
+      now(), type, id, device, category, value, 'synthetic:' + device);
+  }
 };
 // report ids are 1..8 in insert order
 vote('report', 1, 'trust', 'confirm', 4);   // Majuli - confirmed

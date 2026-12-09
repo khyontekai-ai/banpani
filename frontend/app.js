@@ -19,7 +19,7 @@ const $ = id => document.getElementById(id);
 
 /* --------------------------- utilities --------------------------- */
 const api = async (path, opts = {}) => {
-  const r = await fetch(C.API + path, { ...opts, headers: { 'content-type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const r = await fetch(C.API + path, { ...opts, headers: { 'content-type': 'application/json', ...opts.headers }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || r.status);
   return data;
@@ -455,7 +455,7 @@ function renderOffers() {
     if (o.lat == null) continue;
     const stale = o.fresh_min >= 480;
     const pop = `<b>${esc(vt(OFFER_LABEL[o.kind] || '📦'))}</b>${o.note ? '<br>' + esc(o.note) : ''}<br><small>${stale ? '⚠ ' : '✅ '}${freshTxt(o.fresh_min)}</small>`
-      + `<div class="vbtns"><button onclick="bp.offConfirm(${o.id})">✅ Still here</button><button onclick="bp.offGone(${o.id})">✖ Gone</button>${o.has_contact ? `<button onclick="bp.offContact(${o.id})">📞 Contact</button>` : ''}</div>`;
+      + `<div class="vbtns"><button onclick="bp.offConfirm(${o.id})">✅ Still here</button><button onclick="bp.offGone(${o.id})">✖ Gone</button>${o.has_contact ? `<button onclick="bp.showContact('offers',${o.id})">📞 Contact</button>` : ''}</div><div id="offer-contact-${o.id}" class="contactline"></div>`;
     L.marker([o.lat, o.lng], { icon: freshIcon('📦', stale) }).addTo(layers.offers).bindPopup(pop);
   }
 }
@@ -685,7 +685,6 @@ window.bp = {
   enlarge: (url) => { const d = document.createElement('div'); d.className = 'lightbox'; d.innerHTML = `<img src="${url}"/>`; d.onclick = () => d.remove(); document.body.appendChild(d); },
   offConfirm: async id => { try { await api(`/api/offers/${id}/confirm`, { method: 'POST', body: { device: deviceId() } }); toast('Confirmed available ✅'); map.closePopup(); await refresh(); } catch (e) { toast('Failed: ' + e.message); } },
   offGone: async id => { try { const r = await api(`/api/offers/${id}/gone`, { method: 'POST', body: { device: deviceId() } }); toast(r.gone ? 'Marked gone' : `Gone vote (${r.votes}/2)`); map.closePopup(); await refresh(); } catch (e) { toast('Failed: ' + e.message); } },
-  offContact: async id => { try { const r = await api(`/api/offers/${id}/contact`); toast(r.contact ? '📞 ' + r.contact : t('noContact')); } catch (e) { toast('Failed: ' + e.message); } },
   blConfirm: async id => { try { await api(`/api/blocked/${id}/confirm`, { method: 'POST', body: { device: deviceId() } }); toast('Thanks - kept current'); map.closePopup(); await refresh(); } catch (e) { toast('Failed: ' + e.message); } },
   blClear: async id => { try { const r = await api(`/api/blocked/${id}/clear`, { method: 'POST', body: { device: deviceId() } }); toast(r.cleared ? 'Marked cleared ✔' : `Clear vote (${r.clears}/2)`); map.closePopup(); await refresh(); } catch (e) { toast('Failed: ' + e.message); } },
   facSet: async (id, status) => { try { await api(`/api/facilities/${id}/status`, { method: 'POST', body: { status, device: deviceId() } }); toast(status === 'open' ? '✅ Marked open' : status === 'limited' ? '🟡 Marked limited' : '⛔ Marked closed'); map.closePopup(); await refresh(); } catch (e) { toast('Failed: ' + e.message); } },
@@ -702,11 +701,28 @@ window.bp = {
     try { const r = await api(`/api/ngos/${id}/endorse`, { method: 'POST', body: { value, device: deviceId() } }); toast(value === 'fake' ? t('flagged') : `👍 ${r.endorsements || 0}/${C.ENDORSE_AT}`); await refresh(); }
     catch (e) { toast('Failed: ' + e.message); }
   },
-  reveal: async (id) => {
-    try { const r = await api(`/api/reports/${id}/contact`); const el = $('c' + id);
-      if (r.contact) { if (el) el.innerHTML = `📞 <a href="tel:${esc(r.contact)}">${esc(r.contact)}</a>`; else toast('📞 ' + r.contact); }
-      else if (el) el.textContent = t('noContact'); }
-    catch (e) { toast('Failed: ' + e.message); }
+  reveal: id => window.bp.showContact('reports', id),
+  showContact: async (kind, id) => {
+    const path = `/api/${kind}/${id}/contact`;
+    try {
+      const result = await api(path);
+      const el = $(kind === 'reports' ? 'c' + id : 'offer-contact-' + id);
+      if (!el) return;
+      el.textContent = result.contact ? '📞 ' + result.contact : t('noContact');
+      if (!result.contact || !result.responder_access) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Show full contact for verified responders';
+      button.onclick = async () => {
+        const credential = prompt('Enter your verified responder credential.')?.trim();
+        if (!credential) return;
+        try {
+          const full = await api(path, { method: 'POST', headers: { Authorization: 'Bearer ' + credential } });
+          el.textContent = full.contact ? '📞 ' + full.contact : t('noContact');
+        } catch (e) { toast('Failed: ' + e.message); }
+      };
+      el.append(' ', button);
+    } catch (e) { toast('Failed: ' + e.message); }
   },
   share: (id) => {
     const n = STATE.reports.find(x => x.id === id); if (!n) return;

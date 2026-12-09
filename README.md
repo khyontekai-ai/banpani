@@ -38,8 +38,11 @@ Requires **Node ≥ 22** (for built-in SQLite). Nothing to `npm install`.
 
 ```bash
 npm run seed     # creates banpani.db + realistic Assam sample data
+export BANPANI_ADMIN_KEY="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
 npm start        # serves API + site at http://localhost:8080
 ```
+
+In a VS Code PowerShell terminal, use `$env:BANPANI_ADMIN_KEY = node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` before `npm start`. Keep the same key if you need to reuse local volunteer records and have no separate `BANPANI_VOL_KEY`.
 
 Open **http://localhost:8080**. Try:
 - The **Gaps** view (top-left) — see the areas nobody is covering.
