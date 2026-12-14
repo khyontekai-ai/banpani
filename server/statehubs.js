@@ -71,7 +71,7 @@ export function stateHubPage(slug) {
     `  <link rel="canonical" href="${url}" />`, '  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />',
     '  <link rel="icon" href="/favicon.ico" sizes="any" /><link rel="icon" href="/favicon.svg" type="image/svg+xml" />', '  <meta name="theme-color" content="#0f1419" />',
     `  <meta property="og:type" content="website" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="https://banpani.org/og-world.png" />`,
-    '  <link rel="stylesheet" href="/styles.css" />', ld.map(x => `  <script type="application/ld+json">${jesc(x)}</script>`).join('\n'), HEADCSS,
+    '  <link rel="stylesheet" href="/styles.css?v=20261214b" />', ld.map(x => `  <script type="application/ld+json">${jesc(x)}</script>`).join('\n'), HEADCSS,
   ].join('\n');
   const body = `${ghead()}
   <div class="gwrap">
@@ -125,7 +125,7 @@ export function stateDisasterPage(stateSlug, disasterSlug) {
     `  <link rel="canonical" href="${url}" />`, '  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />',
     '  <link rel="icon" href="/favicon.ico" sizes="any" /><link rel="icon" href="/favicon.svg" type="image/svg+xml" />', '  <meta name="theme-color" content="#0f1419" />',
     `  <meta property="og:type" content="website" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="https://banpani.org/og-${d.family}.png" />`,
-    '  <link rel="stylesheet" href="/styles.css" />', ld.map(x => `  <script type="application/ld+json">${jesc(x)}</script>`).join('\n'), HEADCSS,
+    '  <link rel="stylesheet" href="/styles.css?v=20261214b" />', ld.map(x => `  <script type="application/ld+json">${jesc(x)}</script>`).join('\n'), HEADCSS,
   ].join('\n');
   const body = `${ghead()}
   <div class="gwrap">
@@ -166,7 +166,7 @@ export function stateIndexPage() {
     `  <link rel="canonical" href="${url}" />`, '  <meta name="robots" content="index,follow,max-image-preview:large" />',
     '  <link rel="icon" href="/favicon.ico" sizes="any" />', '  <meta name="theme-color" content="#0f1419" />',
     `  <meta property="og:title" content="Disaster relief by state in India · Banpani" /><meta property="og:url" content="${url}" /><meta property="og:image" content="https://banpani.org/og-world.png" />`,
-    '  <link rel="stylesheet" href="/styles.css" />', HEADCSS,
+    '  <link rel="stylesheet" href="/styles.css?v=20261214b" />', HEADCSS,
   ].join('\n');
   const cards = Object.keys(STATES).map(k => `<a class="card" href="/india/${k}"><div class="tt">🆘 ${esc(STATES[k].name)}</div><div class="go">Relief in ${esc(STATES[k].name)} →</div></a>`).join('\n      ');
   const body = `${ghead()}

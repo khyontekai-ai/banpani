@@ -20,7 +20,7 @@ import { refreshFloodAuto, getFloodAuto } from './flood-auto.js';
 import { fetchNews } from './news.js';
 import { listEvents, eventBySlug, createOrJoinEvent, eventForLocation, sweepLifecycle, voteOver, voteReopen, archiveList, LIFECYCLE } from './events.js';
 import { DISASTERS, familyOf, HAZARD, HAZARD_KINDS, HAZARD_TAB, FAMILY_KEYWORDS, TYPE_NEEDS, TYPE_OFFERS, TYPE_FACILITIES } from './disasters.js';
-import { officialEvents, tropicalCyclones } from './official.js';
+import { officialEvents, tropicalCyclones, warmOfficial } from './official.js';
 import { situationFor, trackerData } from './situation.js';
 import { districtOf, inIndia, langsForState } from './india-geo.js';
 import { guidePage, guideIndexPage, guideSlugs } from './guides.js';
@@ -908,8 +908,8 @@ server.listen(PORT, process.env.BANPANI_HOST, () => {
   // Fully automatic flood-risk map: refresh on boot + every 3h. No human, no agent, no daily editing.
   refreshFloodAuto().catch(e => console.warn('flood-auto failed:', e.message));
   setInterval(() => refreshFloodAuto().catch(() => {}), 3 * 60 * 60 * 1000);
-  // Pre-warm official GDACS signals so the world map is populated on first load.
-  officialEvents().catch(() => {});
+  // Fetch the GDACS feed on boot and every 30 min, so visitors never wait for it.
+  warmOfficial();
   // Event lifecycle: stop idle responses (45d) and archive dormant ones past the reopen window.
   function maintenance() {
     try {

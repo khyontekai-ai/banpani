@@ -442,7 +442,9 @@ body{overscroll-behavior:none}
 [data-theme="light"] .toast{background:#111827f0;color:#fff}
 [data-theme="light"] .lifebar-dormant{background:#fff4dc;color:#5c3f07}
 [data-theme="light"] .lifebar-archived{background:#eef1f5;color:#4b5563}
-[data-theme="light"] .worldbar{background:#e8f0fe;border-bottom-color:#bcd0f7}
+[data-theme="light"] .worldbar{background:#e8f0fe;border-bottom-color:#bcd0f7;color:#1e3a5f}
+[data-theme="light"] .worldbar a{color:#1d4ed8}
+[data-theme="light"] .worldbar #worldBarX{color:#1e3a5f}
 [data-theme="light"] .plume-adv{background:#f6effc;color:#4c1d6e}
 [data-theme="light"] .searchresults .sr.local{color:#1d4ed8}
 [data-theme="light"] .leaflet-bar a{background:#fff;color:#111827}

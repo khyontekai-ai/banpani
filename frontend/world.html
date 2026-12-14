@@ -33,9 +33,9 @@
   <!-- LCP: warm up the map tile CDN + Leaflet before the map inits, so the first tiles paint faster. -->
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   <link rel="preload" as="script" href="vendor/leaflet/leaflet.js" />
-  <script src="theme.js"></script>
+  <script src="theme.js?v=20261214b"></script>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261214b" />
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VHTJ828EM6"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-VHTJ828EM6');</script>
   <style>
@@ -180,7 +180,7 @@
   <header class="whdr" id="whdr">
     <a href="/" class="brand" aria-label="Banpani home">
       <img src="favicon.png" alt="" width="30" height="30" />
-      <span class="brand-t"><b>Banpani</b><small><span class="long">An Aarhi Impact Foundation initiative</span><span class="short">by Aarhi Impact Foundation</span></small></span>
+      <span class="brand-t"><b>Banpani</b></span>
     </a>
     <div class="wsearch-wrap">
       <input id="wsearch" type="search" autocomplete="off" placeholder="Search a place in India…" aria-label="Search a place in India" />
@@ -218,7 +218,7 @@
 
   <!-- What is happening right now: active responses, active cyclones, or "all quiet". -->
   <div class="wstatus" id="wstatus">
-    <div class="wstatus-msg" id="wstatusMsg"><span class="ok">Checking for active disasters…</span></div>
+    <div class="wstatus-msg" id="wstatusMsg"><span class="ok">🇮🇳 Live disaster map of India</span></div>
     <button class="wfilter-btn" id="wfilterBtn" aria-expanded="false" aria-controls="wfilters">⚙ Filter <span class="n" id="wfilterN"></span></button>
   </div>
 
@@ -244,7 +244,6 @@
     </div>
 
     <div class="wactions">
-      <a class="call112" href="tel:112" aria-label="Emergency: call 112">📞 112</a>
       <button class="wfab" id="wreportBtn">＋ Report</button>
     </div>
     <div class="whint" id="whint">Tap the map where it’s happening 📍</div>
@@ -294,9 +293,9 @@
   <div class="wtoast" id="wtoast" role="status" aria-live="polite"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="config.js"></script>
-  <script src="fullscreen.js"></script>
-  <script src="world.js"></script>
+  <script src="config.js?v=20261214b"></script>
+  <script src="fullscreen.js?v=20261214b"></script>
+  <script src="world.js?v=20261214b"></script>
   <script>(function(){var ob=document.getElementById("wonboard");if(ob&&!localStorage.getItem("banpani.wob"))ob.hidden=false;function d(){if(ob)ob.hidden=true;localStorage.setItem("banpani.wob","1");}var x=document.getElementById("wobX");if(x)x.onclick=d;var rb=document.getElementById("wreportBtn");if(rb)rb.addEventListener("click",d);})();</script>
 </body>
 </html>

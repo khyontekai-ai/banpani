@@ -9,8 +9,8 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon.png" sizes="any" />
   <meta name="theme-color" content="#0f1419" />
-  <script src="theme.js"></script>
-  <link rel="stylesheet" href="styles.css" />
+  <script src="theme.js?v=20261214b"></script>
+  <link rel="stylesheet" href="styles.css?v=20261214b" />
   <style>
     body{overflow:auto}
     .swrap{max-width:1080px;margin:0 auto;padding:14px 16px 60px}
@@ -66,8 +66,7 @@
 <body>
   <header class="shead">
     <a href="/" aria-label="Banpani home" style="line-height:0"><img class="logo" src="favicon.png" alt="Banpani" /></a>
-    <h1>India disaster tracker<br><small style="font-size:11.5px;font-weight:500;color:var(--muted)">by Aarhi Impact Foundation</small></h1>
-    <a class="call112 call112-sm" href="tel:112" aria-label="Emergency: call 112">📞 112</a>
+    <h1>India disaster tracker</h1>
     <button class="theme-btn" data-theme-toggle aria-label="Switch between light and dark"><span class="ti-dark">☀️</span><span class="ti-light">🌙</span></button>
     <button class="hamburger" id="smenuBtn" aria-label="Menu" aria-haspopup="true">☰</button>
     <div class="hdr-actions" id="smenu">
@@ -105,7 +104,7 @@
     </div>
   </div>
 
-  <script src="india-hazards.js"></script>
+  <script src="india-hazards.js?v=20261214b"></script>
   <script>
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); };
     var FM = {
