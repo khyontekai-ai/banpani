@@ -338,7 +338,7 @@ const inCycBox = c => c.lat != null && c.lng != null && c.lat >= CYC_BOX.s && c.
 const cycloneCat = w => w == null ? ['Tropical cyclone', '#8B5CF6'] : w < 63 ? ['Depression', '#a78bfa'] : w < 89 ? ['Cyclonic storm', '#8B5CF6'] : w < 118 ? ['Severe cyclonic storm', '#f59e0b'] : w < 166 ? ['Very severe cyclone', '#f5551d'] : w < 221 ? ['Extremely severe cyclone', '#e11d1d'] : ['Super cyclone', '#7f1d1d'];
 async function getCyclones() {
   if (cycloneList) return cycloneList;
-  try { cycloneList = ((await (await fetch((C.API || '') + '/api/cyclones')).json()).cyclones || []).filter(inCycBox); }
+  try { cycloneList = ((await (await fetch((C.API || '') + '/api/cyclones', { signal: AbortSignal.timeout(6000) })).json()).cyclones || []).filter(inCycBox); }
   catch { cycloneList = null; return []; }
   return cycloneList;
 }
@@ -414,8 +414,9 @@ async function load() {
       if (!dormant && !ev.unconfirmed) pins.push({ marker: pulseMarker(ev.lat, ev.lng, f.color), family: ev.family });   // live response pulses
     });
   } catch {}
+  render(); renderStatus();          // show what we know right away; official alerts follow
   try {
-    const off = (await (await fetch((C.API || '') + '/api/official')).json()).official || [];
+    const off = (await (await fetch((C.API || '') + '/api/official', { signal: AbortSignal.timeout(6000) })).json()).official || [];
     lastOfficial = off.filter(o => inIndia(o.lat, o.lng));
     off.forEach(o => {
       if (!inIndia(o.lat, o.lng)) return;   // India front door only
@@ -592,18 +593,28 @@ if (wguide) wguide.onclick = () => {
 
 /* ---------------- design update: status bar, filter, layers, search, language ---------------- */
 // "What is happening now": a cyclone, active responses, official alerts - or a calm "all quiet".
-async function renderStatus() {
-  const box = $('wstatusMsg'); if (!box) return;
+function statusHTML(cycs) {
   const parts = [];
-  const cyc = (await getCyclones()).filter(c => c.current);
-  cyc.slice(0, 2).forEach(c => parts.push(`<a class="chip cyc" href="#" onclick="return focusCyclone()">🌀 ${esc(c.name)} · ${esc(seaOf(c))}</a>`));
+  cycs.filter(c => c.current).slice(0, 2).forEach(c => parts.push(`<a class="chip cyc" href="#" onclick="return focusCyclone()">🌀 ${esc(c.name)} · ${esc(seaOf(c))}</a>`));
   const live = lastEvents.filter(e => e.source !== 'demo' && !FOREIGN.has(e.slug) && inIndia(e.lat, e.lng) && e.status === 'active' && !e.unconfirmed)
     .sort((a, b) => (b.score || 0) - (a.score || 0));
   live.slice(0, 6).forEach(e => { const f = FAM[e.family] || FAM.water; parts.push(`<a class="chip" href="/e/${esc(e.slug)}">${f.emoji} ${esc(e.title)}</a>`); });
   if (lastOfficial.length) parts.push(`<span class="lbl">🛰️ ${lastOfficial.length} official alert${lastOfficial.length > 1 ? 's' : ''}</span>`);
-  if (parts.length) box.innerHTML = `<span class="lbl">🆘 Now:</span>` + parts.join('');
-  else box.innerHTML = `<span class="ok">✅ No active disasters reported in India right now. <a href="/archive">Past responses</a></span>`;
-  if (cyc.length) toggleCyclones({ auto: true });
+  return parts.length ? `<span class="lbl">🆘 Now:</span>` + parts.join('')
+    : `<span class="ok">✅ No active disasters reported in India right now. <a href="/archive">Past responses</a></span>`;
+}
+// "What is happening now". Drawn instantly from what is already loaded; the cyclone feed is added
+// when it arrives, so the bar never sits on a loading message.
+let cycAsked = false;
+function renderStatus() {
+  const box = $('wstatusMsg'); if (!box) return;
+  box.innerHTML = statusHTML(cycloneList || []);
+  if (cycAsked) return;
+  cycAsked = true;
+  getCyclones().then(c => {
+    box.innerHTML = statusHTML(c);
+    if (c.some(x => x.current)) toggleCyclones({ auto: true });
+  });
 }
 
 // Filter: the nine disaster types live behind one button.
