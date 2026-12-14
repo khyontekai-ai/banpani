@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon.png" sizes="any" />
   <meta name="theme-color" content="#ffffff" />
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="doc.css" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Banpani" />
@@ -23,23 +24,23 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VHTJ828EM6"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-VHTJ828EM6');</script>
   <style>
-    body{background:#fff}
+    body{background:var(--bg)}
     .wrap{max-width:560px;margin:0 auto;padding:26px 18px 80px}
     .hero h1{font-size:26px;margin:0 0 8px;color:var(--ink);letter-spacing:-.3px}
     .hero .lead{font-size:16px;color:var(--body);line-height:1.6;margin:0}
     .count{display:inline-block;margin-top:14px;font-size:14px;color:var(--muted)}
     .count b{color:var(--ink)}
-    .lock{background:var(--accent-soft);border:1px solid #cddcff;border-radius:10px;padding:14px 16px;font-size:14px;color:#33414f;line-height:1.55;margin:20px 0}
+    .lock{background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;color:var(--body);line-height:1.55;margin:20px 0}
     form{margin:0}
     label{display:block;font-weight:600;font-size:14px;color:var(--ink);margin:16px 0 6px}
     .opt{font-weight:400;color:var(--muted)}
-    input,select{width:100%;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:12px;font-size:16px;font-family:inherit}
+    input,select{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:12px;font-size:16px;font-family:inherit}
     input:focus,select:focus{outline:none;border-color:var(--accent)}
     .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
-    .chip{background:#fff;border:1px solid var(--line);color:#3a4653;border-radius:18px;padding:8px 13px;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+    .chip{background:var(--bg);border:1px solid var(--line);color:var(--body);border-radius:18px;padding:8px 13px;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
     .chip::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c,#888)}
     .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
-    .gps{background:#fff;border:1px solid var(--line);color:var(--body);border-radius:9px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;width:100%;margin-top:8px}
+    .gps{background:var(--bg);border:1px solid var(--line);color:var(--body);border-radius:9px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;width:100%;margin-top:8px}
     .gps.on{border-color:#2e9e63;color:#1c7a45}
     .submit{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:700;width:100%;margin-top:20px;cursor:pointer}
     .submit:hover{background:#1747b8}
@@ -58,10 +59,12 @@
 <body>
   <div class="doc-top">
     <img src="favicon.svg" alt="Banpani" class="doc-logo" />
+    <a class="doc-brand" href="/"><b>Banpani</b><small><span class="long">An Aarhi Impact Foundation initiative</span><span class="short">by Aarhi Impact Foundation</span></small></a>
     <nav>
       <a href="/">Live map</a>
       <a href="/about.html">About</a>
     </nav>
+    <button class="doc-theme" data-theme-toggle aria-label="Switch between light and dark"><span class="ti-dark">☀️</span><span class="ti-light">🌙</span></button>
   </div>
 
   <div class="wrap">

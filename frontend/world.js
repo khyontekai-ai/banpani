@@ -635,7 +635,7 @@ function layersCount() {
 }
 if (lbtn && lpanel) {
   if (window.matchMedia('(min-width: 861px)').matches) { lpanel.hidden = false; lbtn.setAttribute('aria-expanded', 'true'); }
-  lbtn.onclick = () => { lpanel.hidden = !lpanel.hidden; lbtn.setAttribute('aria-expanded', String(!lpanel.hidden)); };
+  lbtn.onclick = () => { lpanel.hidden = !lpanel.hidden; lbtn.setAttribute('aria-expanded', String(!lpanel.hidden)); const ob = $('wonboard'); if (ob && !lpanel.hidden) ob.hidden = true; };
   new MutationObserver(layersCount).observe(lpanel, { subtree: true, attributes: true, attributeFilter: ['class'] });
   // on phones, close the panel after picking a layer so the map is visible
   lpanel.addEventListener('click', e => { if (e.target.closest('.wlbtn') && window.matchMedia('(max-width: 860px)').matches) setTimeout(() => { lpanel.hidden = true; lbtn.setAttribute('aria-expanded', 'false'); }, 250); });
