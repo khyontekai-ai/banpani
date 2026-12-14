@@ -481,3 +481,7 @@ body{overscroll-behavior:none}
   header{gap:6px !important}
 }
 @media(max-width:480px){ header{padding-left:8px !important;padding-right:8px !important} .langsel{width:48px} }
+@media(max-width:860px){
+  .intro,.opendata,.disclaimer{font-size:13.5px !important;line-height:1.5}
+  header a.link,.hdr-actions .ic-btn{font-size:14px}
+}
