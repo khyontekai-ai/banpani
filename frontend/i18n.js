@@ -738,11 +738,17 @@ function detectLang() {
   const saved = localStorage.getItem('banpani.lang');
   if (saved && STR[saved]) return saved;
   const prefs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+  let browser = null;
   for (const p of prefs) {
     const code = String(p).toLowerCase().split('-')[0];
-    if (STR[code]) return code;          // exact support: en, as, bn, hi, or
+    if (STR[code]) { browser = code; break; }          // exact support: en, as, bn, hi, or
   }
-  return 'en';
+  if (browser && browser !== 'en') return browser;
+  // Assam response pages open in Assamese unless the visitor has chosen otherwise
+  // (most phones in Assam report English as their browser language).
+  const ev = window.EVENT;
+  if (ev && Array.isArray(ev.langs) && ev.langs.includes('as') && STR.as) return 'as';
+  return browser || 'en';
 }
 let LANG = detectLang();
 if (!STR[LANG]) LANG = 'en';

@@ -17,7 +17,8 @@ header{display:flex;align-items:center;gap:12px;padding:9px 16px;background:line
 header .logo{font-size:22px}
 header img.logo{border-radius:7px;display:block;flex:0 0 auto}
 header h1{font-size:16px;margin:0;font-weight:700}
-header .sub{font-size:11px;color:var(--muted)}
+header .sub{font-size:12px;color:var(--muted)}
+header .sub.own{color:var(--text);opacity:.75}
 header .spacer{flex:1}
 header a.link{font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:6px 11px;border-radius:8px}
 header a.link:hover{color:var(--text);border-color:var(--accent)}
@@ -261,7 +262,7 @@ textarea{resize:vertical;min-height:50px}
 .searchresults .sr:hover{background:var(--panel2)}
 .searchresults .sr .sub{font-size:11px;color:var(--muted)}
 .searchresults .sr.local{color:#8fbaff}
-@media(max-width:860px){.searchbox{top:10px;width:min(420px,86vw)}}
+@media(max-width:860px){.searchbox{top:10px;left:10px;right:56px;width:auto;transform:none}}  /* leave room for the map controls on the right */
 .legend{font-size:11px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:9px}
 .legend span{display:flex;align-items:center;gap:4px}
 .lyr-note{font-size:10.5px;color:var(--muted);margin-top:6px}
@@ -427,3 +428,56 @@ body{overscroll-behavior:none}
 .offsrc-box #offSrcList{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}
 .offsrc{display:block;color:var(--text);text-decoration:none;font-size:12.5px;padding:6px 9px;border-radius:7px;background:var(--panel2);border:1px solid var(--line)}
 .offsrc:hover{border-color:var(--accent)}
+
+/* ===================== Shared additions (AIF design update) ===================== */
+/* Light theme: same layout, lighter colours. Chosen by the device setting or the ☀️/🌙 button (theme.js). */
+:root[data-theme="light"]{
+  --bg:#f3f5f8; --panel:#ffffff; --panel2:#eef1f5; --line:#d3dae3;
+  --text:#111827; --muted:#4b5563; --accent:#1d4ed8;
+  --shadow:0 6px 22px rgba(15,23,42,.14);
+}
+[data-theme="light"] header{background:#ffffff}
+[data-theme="light"] #map,[data-theme="light"] #wmap{background:#e9edf1}
+[data-theme="light"] .disclaimer{background:#fff4dc;border-bottom-color:#f0d49a;color:#5c3f07}
+[data-theme="light"] .toast{background:#111827f0;color:#fff}
+[data-theme="light"] .lifebar-dormant{background:#fff4dc;color:#5c3f07}
+[data-theme="light"] .lifebar-archived{background:#eef1f5;color:#4b5563}
+[data-theme="light"] .worldbar{background:#e8f0fe;border-bottom-color:#bcd0f7}
+[data-theme="light"] .plume-adv{background:#f6effc;color:#4c1d6e}
+[data-theme="light"] .searchresults .sr.local{color:#1d4ed8}
+[data-theme="light"] .leaflet-bar a{background:#fff;color:#111827}
+
+/* Theme switch button (☀️ shown in dark mode, 🌙 in light mode) */
+.theme-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:0 0 auto;
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;font-size:16px;cursor:pointer;line-height:1}
+.theme-btn .ti-light{display:none}
+[data-theme="light"] .theme-btn .ti-light{display:inline}
+[data-theme="light"] .theme-btn .ti-dark{display:none}
+
+/* Brand block: who runs Banpani, visible on every map page */
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--text);min-width:0;flex:0 1 auto}
+.brand img{border-radius:7px;display:block;flex:0 0 auto}
+.brand-t{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.brand-t b{font-size:16px;font-weight:800;white-space:nowrap}
+.brand-t small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Emergency call button: always visible on map pages */
+.call112{display:inline-flex;align-items:center;gap:6px;background:#d92d20;color:#fff !important;text-decoration:none;
+  font-weight:800;border-radius:24px;padding:12px 16px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.35);border:none;line-height:1}
+.call112:active{transform:scale(.95)}
+.call112-sm{padding:7px 11px;font-size:13px;border-radius:9px;box-shadow:none}
+
+/* Readability: minimum sizes on small screens */
+@media(max-width:860px){
+  .toast{font-size:14px}
+  .leaflet-popup-content{font-size:14px}
+}
+.brand-t small .short{display:none}
+@media(max-width:480px){ .brand-t small .long{display:none} .brand-t small .short{display:inline} }
+.call112{white-space:nowrap}
+/* response pages: keep every header control on screen on phones */
+@media(max-width:480px){
+  header .homeback + a[aria-label="Banpani home"]{display:none}
+  header{gap:6px !important}
+}
+@media(max-width:480px){ header{padding-left:8px !important;padding-right:8px !important} .langsel{width:48px} }

@@ -33,211 +33,246 @@
   <!-- LCP: warm up the map tile CDN + Leaflet before the map inits, so the first tiles paint faster. -->
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   <link rel="preload" as="script" href="vendor/leaflet/leaflet.js" />
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VHTJ828EM6"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-VHTJ828EM6');</script>
   <style>
-    #wmap{flex:1;min-height:0;background:#0b0f14;z-index:1}
-    .wtitle{flex:1}
-    .wtitle h1{font-size:16px;margin:0;white-space:nowrap}
-    header{position:relative}
-    .wsearch-wrap{position:absolute;left:50%;transform:translateX(-50%);width:42vw;max-width:460px;z-index:5}
-    .wsearch-wrap input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:20px;padding:8px 15px;font-size:14px;font-family:inherit}
+    body{display:flex;flex-direction:column}
+    header.whdr{gap:8px;padding:8px 12px}
+    .whdr .wsearch-wrap{position:relative;flex:1;max-width:440px;margin:0 auto;min-width:0}
+    .wsearch-wrap input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:20px;padding:9px 15px;font-size:15px;font-family:inherit}
     .wsearch-wrap input:focus{outline:none;border-color:var(--accent)}
-    .wsearch-wrap .searchresults{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:700}
-    /* masthead: the named active responses, a slim bar under the header */
-    .wmast{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
-      background:var(--panel);border-bottom:1px solid var(--line);padding:7px 14px;font-size:12.5px;white-space:nowrap}
-    .wmast::-webkit-scrollbar{display:none}
-    .wmast-label{color:var(--muted);font-weight:600;flex:0 0 auto}
-    .wmast a{flex:0 0 auto;color:var(--text);font-weight:700;text-decoration:none;background:var(--panel2);
-      border:1px solid var(--line);border-radius:16px;padding:4px 12px}
-    .wmast a:hover{border-color:var(--accent);color:var(--accent)}
-    #wfilters{position:absolute;top:98px;left:10px;right:10px;z-index:600;display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;justify-content:safe center}
-    #wfilters::-webkit-scrollbar{display:none}
-    /* keep Leaflet's zoom control clear of the filter/masthead overlays */
-    .leaflet-top.leaflet-left{top:52px}
-    .leaflet-top.leaflet-left .leaflet-control-zoom{margin-left:12px}
-    .wchip{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:20px;
-      padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;opacity:.55}
-    .wchip::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c)}
+    .wsearch-wrap .searchresults{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:1300}
+    .wsearch-toggle{display:none}
+    .hdr-gap{flex:1}
+    /* status bar: what is happening right now + the filter button */
+    .wstatus{display:flex;align-items:center;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);padding:7px 12px;font-size:14px;min-height:44px;position:relative;z-index:800}
+    .wstatus-msg{flex:1;min-width:0;display:flex;align-items:center;gap:7px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+    .wstatus-msg::-webkit-scrollbar{display:none}
+    .wstatus-msg .lbl{color:var(--muted);font-weight:600;flex:0 0 auto}
+    .wstatus-msg a.chip{flex:0 0 auto;color:var(--text);font-weight:700;text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:5px 12px}
+    .wstatus-msg a.chip:hover{border-color:var(--accent);color:var(--accent)}
+    .wstatus-msg a.chip.cyc{border-color:#8B5CF6}
+    .wstatus-msg .ok{color:var(--muted)}
+    .wstatus-msg .ok a{color:var(--accent);font-weight:600}
+    .wfilter-btn{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:18px;padding:7px 13px;font-size:14px;font-weight:600;cursor:pointer}
+    .wfilter-btn.on{border-color:var(--accent);color:var(--accent)}
+    .wfilter-btn .n{color:var(--muted);font-weight:500}
+    /* the map stage: overlays are positioned inside it, so they never collide with the header */
+    .wstage{flex:1;min-height:0;position:relative}
+    #wmap{position:absolute;inset:0;background:#0b0f14;z-index:1}
+    #wfilters{position:absolute;top:8px;left:10px;right:10px;z-index:700;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;
+      background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:var(--shadow)}
+    #wfilters[hidden]{display:none}
+    .wchip{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:20px;
+      padding:8px 13px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;opacity:.6}
+    .wchip::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c)}
     .wchip.on{color:var(--text);border-color:var(--c);opacity:1}
-    .wbeta{position:absolute;left:10px;right:10px;bottom:10px;z-index:600;background:var(--panel);border:1px solid var(--line);
-      border-radius:12px;padding:10px 14px;font-size:12.5px;color:var(--muted);box-shadow:var(--shadow);line-height:1.5}
-    .wbeta a{color:var(--accent);font-weight:600}
+    .wfilters-actions{flex-basis:100%;display:flex;justify-content:center;gap:14px;font-size:13px}
+    .wfilters-actions button{background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;font-size:13px}
+    /* bottom strip: who runs Banpani + map key */
+    .wfoot{position:absolute;left:10px;bottom:10px;z-index:600;max-width:calc(100% - 20px);background:var(--panel);border:1px solid var(--line);
+      border-radius:12px;padding:8px 13px;font-size:13px;color:var(--muted);box-shadow:var(--shadow);line-height:1.45;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+    .wfoot a{color:var(--accent);font-weight:600;text-decoration:none}
+    .wfoot .own{color:var(--text)}
+    .wfoot .own b{font-weight:700}
+    .wfoot .attr{opacity:.7;font-size:12px}
     .wcount{color:var(--text);font-weight:700}
-    @media(max-width:860px){ .wtitle{display:none} header .hdr-primary .t{display:none} header{gap:7px;padding:8px 10px} .wmast{padding:6px 10px;font-size:11.5px} #wfilters{top:92px} .leaflet-top.leaflet-left{top:46px} .wbeta{font-size:11px;padding:8px 12px} .wsearch-wrap{position:relative;flex:1;min-width:0;width:auto;left:auto;transform:none;max-width:none} .wexpand{width:36px;height:36px} .wlayers{top:150px;padding:6px 5px;gap:5px} .wlbtn{width:34px;height:34px;font-size:15px} }
-    /* report-from-anywhere */
-    .wfab{position:absolute;right:16px;bottom:74px;z-index:650;background:var(--accent);color:#fff;border:none;border-radius:26px;
-      padding:13px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
+    /* action buttons, bottom right */
+    .wactions{position:absolute;right:14px;bottom:70px;z-index:650;display:flex;gap:10px;align-items:center}
+    .wfab{background:var(--accent);color:#fff;border:none;border-radius:26px;padding:13px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
     .wfab:active{transform:scale(.95)}
-    .wexpand{position:absolute;right:12px;top:104px;z-index:640;width:40px;height:40px;border-radius:9px;
-      background:var(--panel);border:1px solid var(--line);color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+    .wexpand{position:absolute;right:12px;top:10px;z-index:640;width:40px;height:40px;border-radius:9px;
+      background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:17px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
     .wexpand:active{transform:scale(.94)}
-    /* live data-layer toggles, grouped so it's clear they're live feeds (rain / heat / flood / drought) */
-    .wlayers{position:absolute;right:12px;top:150px;z-index:640;display:grid;grid-template-columns:repeat(2,38px);gap:6px;justify-items:center;
-      background:rgba(15,20,25,.6);border:1px solid var(--line);border-radius:13px;padding:7px 6px;box-shadow:var(--shadow)}
-    .wlayers-h{grid-column:1/-1;text-align:center;font-size:8.5px;letter-spacing:1.5px;color:var(--muted);font-weight:800}
-    .wlbtn{width:38px;height:38px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-size:16px;cursor:pointer;line-height:1}
-    .wlbtn:active{transform:scale(.94)}
-    #wrainBtn.on{border-color:#4fa3ff;background:#183050}
-    #wstormBtn.on{border-color:#a78bfa;background:#2a2140}
-    #wheatBtn.on{border-color:#ff8a3d;background:#3a2413}
-    #wdroughtBtn.on{border-color:#c98a3a;background:#332413}
-    #wriskBtn.on{border-color:#ff5a5a;background:#3a1616}
-    #wslideBtn.on{border-color:#d97706;background:#33230e}
-    #wquakeBtn.on{border-color:#eab308;background:#332b0e}
-    #wcycloneBtn.on{border-color:#8B5CF6;background:#241a3a}
-    #waqiBtn.on{border-color:#22c55e;background:#12331f}
-    .wlbtn-info{font-size:15px;color:var(--muted)}
+    /* live data layers: a labelled panel behind one "Layers" button */
+    .wlayers-btn{position:absolute;right:12px;top:58px;z-index:645;background:var(--panel);border:1px solid var(--line);color:var(--text);
+      border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;gap:6px}
+    .wlayers-btn .live{font-size:10px;letter-spacing:1px;color:#fff;background:#d92d20;border-radius:5px;padding:2px 5px}
+    .wlayers-btn .n{background:var(--accent);color:#fff;border-radius:9px;padding:1px 7px;font-size:12px}
+    .wlayers{position:absolute;right:12px;top:106px;z-index:640;width:236px;max-height:calc(100% - 260px);overflow-y:auto;
+      background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:8px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:4px}
+    .wlayers[hidden]{display:none}
+    .wlayers-h{font-size:11px;letter-spacing:1px;color:var(--muted);font-weight:800;padding:2px 6px 4px;text-transform:uppercase}
+    .wlbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel2);border:1px solid transparent;color:var(--text);
+      border-radius:9px;padding:8px 10px;font-size:14px;cursor:pointer;line-height:1.2;font-family:inherit}
+    .wlbtn .i{font-size:17px;width:22px;text-align:center;flex:0 0 auto}
+    .wlbtn small{display:block;color:var(--muted);font-size:11.5px}
+    .wlbtn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel2))}
+    .wlbtn.on::after{content:'ON';margin-left:auto;font-size:10px;font-weight:800;color:var(--accent);letter-spacing:.5px}
+    .wlbtn:active{transform:scale(.98)}
+    @media(max-width:860px){
+      header.whdr{padding:8px 10px}
+      .whdr .hdr-primary{display:none}
+      .whdr .wsearch-wrap{display:none;position:absolute;left:8px;right:8px;top:calc(100% + 6px);max-width:none;z-index:1300}
+      .whdr.searching .wsearch-wrap{display:block}
+      .wsearch-toggle{display:inline-flex}
+      .wstatus{font-size:13.5px;padding:6px 10px}
+      .wfoot{font-size:12.5px;padding:7px 11px;bottom:8px;left:8px;max-width:calc(100% - 16px)}
+      .wfoot .attr,.wfoot .tp,.wfoot .cnt{display:none}
+      .wfoot{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+      .wactions{right:10px;bottom:58px;gap:8px}
+      .wonboard{bottom:114px}
+      .wlayers{left:10px;right:10px;width:auto;top:106px;max-height:calc(100% - 200px)}
+    }
     /* collapsible legend */
-    .wlegend{position:absolute;left:10px;bottom:70px;z-index:670;width:min(320px,90vw);max-height:62vh;overflow-y:auto;
+    .wlegend{position:absolute;left:10px;bottom:62px;z-index:670;width:min(330px,92vw);max-height:62%;overflow-y:auto;
       background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);animation:wobin .25s}
-    .wl-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:14px;
+    .wl-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px;
       padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);border-radius:14px 14px 0 0}
-    .wl-head button{background:var(--panel2);border:none;color:var(--muted);border-radius:50%;width:24px;height:24px;font-size:12px;cursor:pointer;line-height:1}
+    .wl-head button{background:var(--panel2);border:none;color:var(--muted);border-radius:50%;width:26px;height:26px;font-size:12px;cursor:pointer;line-height:1}
     .wl-body{padding:10px 14px 14px}
-    .wl-grp{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--accent);font-weight:800;margin:10px 0 6px}
+    .wl-grp{font-size:11.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--accent);font-weight:800;margin:10px 0 6px}
     .wl-grp:first-child{margin-top:0}
-    .wl-row{font-size:12.5px;color:var(--muted);line-height:1.5;display:flex;align-items:flex-start;gap:7px;margin-bottom:5px}
-    .wl-ic{flex:0 0 auto;width:14px;height:14px;border-radius:50%;margin-top:2px}
+    .wl-row{font-size:13.5px;color:var(--muted);line-height:1.5;display:flex;align-items:flex-start;gap:7px;margin-bottom:5px}
+    .wl-ic{flex:0 0 auto;width:14px;height:14px;border-radius:50%;margin-top:3px}
     .wl-solid{background:#2E77FF}
     .wl-pulse{background:#2E77FF;box-shadow:0 0 0 4px rgba(46,119,255,.28)}
     .wl-ring{background:transparent;border:2px dashed #12B5A5}
-    .wl-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-    .whint{position:absolute;top:104px;left:50%;transform:translateX(-50%);z-index:640;background:var(--accent);color:#fff;
-      padding:8px 15px;border-radius:20px;font-size:13px;font-weight:600;display:none;box-shadow:var(--shadow)}
+    .wl-cyc{background:transparent;border:3px solid #8B5CF6}
+    .wl-note{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+    .whint{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:640;background:var(--accent);color:#fff;
+      padding:9px 16px;border-radius:20px;font-size:14px;font-weight:600;display:none;box-shadow:var(--shadow)}
     .whint.show{display:block}
     .wreport{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-width:520px;margin:0 auto;background:var(--panel);
-      border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.5);
+      border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.35);
       padding:18px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(115%);transition:transform .34s cubic-bezier(.32,.72,0,1)}
     .wreport.show{transform:translateY(0)}
-    .wr-title{font-weight:700;margin-bottom:10px;font-size:15px}
+    .wr-title{font-weight:700;margin-bottom:10px;font-size:16px}
     .wr-fam{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
     .wr-fam button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:18px;
-      padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+      padding:9px 12px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
     .wr-fam button::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c)}
     .wr-fam button.on{color:var(--text);border-color:var(--c)}
     .wr-needs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
     .wr-needs:empty{display:none}
-    .wr-needs button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:16px;padding:7px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+    .wr-needs button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:16px;padding:8px 11px;font-size:14px;font-weight:600;cursor:pointer}
     .wr-needs button.on{color:#fff;background:var(--accent);border-color:var(--accent)}
     .wreport input,.wreport textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
       border-radius:10px;padding:12px;margin-bottom:10px;font-size:16px;font-family:inherit}
     .wr-actions{display:flex;gap:8px}
     .wr-actions .btn{flex:1;margin:0}
     .wtoast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:2000;background:#1c2530;color:#fff;
-      padding:10px 16px;border-radius:22px;font-size:13px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s;max-width:86vw;text-align:center}
+      padding:11px 17px;border-radius:22px;font-size:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s;max-width:88vw;text-align:center}
     .wtoast.show{opacity:1}
-    /* saved events (client-side bookmarks) */
     .wsaved{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-width:520px;margin:0 auto;background:var(--panel);
-      border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.5);
+      border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.35);
       padding:18px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(115%);
       transition:transform .34s cubic-bezier(.32,.72,0,1);max-height:70vh;overflow-y:auto}
     .wsaved.show{transform:translateY(0)}
     .wsaved-item{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
     .wsaved-item a{color:var(--text);font-weight:600;text-decoration:none;flex:1}
     .wsaved-item .rm{color:var(--muted);cursor:pointer;font-size:17px;background:none;border:none;line-height:1}
-    .wsaved-empty{color:var(--muted);font-size:13px;padding:10px 2px;line-height:1.5}
+    .wsaved-empty{color:var(--muted);font-size:14px;padding:10px 2px;line-height:1.5}
     .pulse-ring{display:block;width:30px;height:30px;border-radius:50%;opacity:.5;animation:wpulse 2.2s ease-out infinite}
-  @keyframes wpulse{0%{transform:scale(.35);opacity:.55}70%{opacity:.12}100%{transform:scale(1.95);opacity:0}}
-  .wonboard{position:absolute;right:16px;bottom:132px;z-index:660;max-width:250px;background:var(--accent);color:#fff;padding:11px 30px 11px 14px;border-radius:14px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:wobin .3s}
-  .wonboard::after{content:"";position:absolute;right:26px;bottom:-8px;border:8px solid transparent;border-top-color:var(--accent);border-bottom:0}
-  .wonboard b{font-weight:800}
-  .wonboard button{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.25);border:none;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;line-height:1}
-  @keyframes wobin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    @keyframes wpulse{0%{transform:scale(.35);opacity:.55}70%{opacity:.12}100%{transform:scale(1.95);opacity:0}}
+    .wonboard{position:absolute;right:14px;bottom:128px;z-index:660;max-width:250px;background:var(--accent);color:#fff;padding:11px 30px 11px 14px;border-radius:14px;font-size:14px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:wobin .3s}
+    .wonboard::after{content:"";position:absolute;right:30px;bottom:-8px;border:8px solid transparent;border-top-color:var(--accent);border-bottom:0}
+    .wonboard b{font-weight:800}
+    .wonboard button{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.25);border:none;color:#fff;border-radius:50%;width:22px;height:22px;font-size:11px;cursor:pointer;line-height:1}
+    @keyframes wobin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    [data-theme="light"] .wtoast{background:#111827}
   </style>
 </head>
 <body>
-  <header>
-    <a href="/" aria-label="Banpani home" style="line-height:0"><img class="logo" src="favicon.png" alt="Banpani" width="28" height="28" /></a>
-    <div class="wtitle"><h1>Banpani <span style="color:var(--muted);font-weight:400;font-size:13px">· India</span></h1></div>
+  <header class="whdr" id="whdr">
+    <a href="/" class="brand" aria-label="Banpani home">
+      <img src="favicon.png" alt="" width="30" height="30" />
+      <span class="brand-t"><b>Banpani</b><small><span class="long">An Aarhi Impact Foundation initiative</span><span class="short">by Aarhi Impact Foundation</span></small></span>
+    </a>
     <div class="wsearch-wrap">
-      <input id="wsearch" type="search" autocomplete="off" placeholder="Search a place in India…" />
+      <input id="wsearch" type="search" autocomplete="off" placeholder="Search a place in India…" aria-label="Search a place in India" />
       <div class="searchresults" id="wresults"></div>
     </div>
+    <span class="hdr-gap"></span>
+    <button class="theme-btn wsearch-toggle" id="wsearchToggle" aria-label="Search a place">🔍</button>
     <a class="link ic-btn hdr-primary" href="/volunteers.html"><span class="e">🙋</span><span class="t">Volunteer</span></a>
     <a class="link ic-btn hdr-primary" href="#" id="wsavedBtn"><span class="e">★</span><span class="t">Saved</span></a>
+    <button class="theme-btn" data-theme-toggle aria-label="Switch between light and dark" title="Light / dark"><span class="ti-dark">☀️</span><span class="ti-light">🌙</span></button>
     <button class="hamburger" id="wmenuBtn" aria-label="Menu" aria-haspopup="true">☰</button>
     <div class="hdr-actions" id="wmenu">
+      <a class="link ic-btn" href="/about.html"><span class="e">ℹ️</span><span class="t">About Banpani</span></a>
+      <a class="link ic-btn" href="#" id="wsavedBtn2"><span class="e">★</span><span class="t">Saved</span></a>
+      <a class="link ic-btn" href="/volunteers.html"><span class="e">🙋</span><span class="t">Volunteer</span></a>
       <button class="link ic-btn" id="wshareBtn"><span class="e">↗</span><span class="t">Share</span></button>
       <a class="link ic-btn" href="/status"><span class="e">📊</span><span class="t">Disaster tracker</span></a>
       <a class="link ic-btn" href="/sandbox"><span class="e">🧪</span><span class="t">Experience it</span></a>
       <a class="link ic-btn" href="/guide"><span class="e">📖</span><span class="t">Disaster guides</span></a>
       <a class="link ic-btn" href="/india"><span class="e">🇮🇳</span><span class="t">Relief by state</span></a>
-      <a class="link ic-btn" href="/archive"><span class="e">🧾</span><span class="t">Activity</span></a>
-      <a class="link ic-btn" href="mailto:info@aarhiimpactfoundation.org?subject=Banpani"><span class="e">✉</span><span class="t">Contact</span></a>
-      <a class="link ic-btn" href="/volunteers.html"><span class="e">🙋</span><span class="t">Volunteer</span></a>
+      <a class="link ic-btn" href="/archive"><span class="e">🧾</span><span class="t">Past responses</span></a>
       <a class="link ic-btn" href="/how-it-works"><span class="e">📘</span><span class="t">How it works</span></a>
-      <a class="link ic-btn" href="/about.html"><span class="e">ℹ️</span><span class="t">About</span></a>
       <a class="link ic-btn" href="/press"><span class="e">🗞️</span><span class="t">Press</span></a>
       <a class="link ic-btn" href="/contributors"><span class="e">🤝</span><span class="t">Contributors</span></a>
       <a class="link ic-btn" href="/manifesto"><span class="e">📜</span><span class="t">Manifesto</span></a>
       <a class="link ic-btn" href="/privacy.html"><span class="e">🔒</span><span class="t">Privacy</span></a>
-      <div style="opacity:.55;font-size:11px;padding:9px 12px;line-height:1.4">Owned and run by Aarhi Impact Foundation · Technology partner: Khyontek AI</div>
+      <a class="link ic-btn" href="mailto:info@aarhiimpactfoundation.org?subject=Banpani"><span class="e">✉</span><span class="t">Contact</span></a>
+      <label class="ic-btn" style="padding:9px 12px;gap:8px;font-size:14px"><span class="e">🌐</span>
+        <select id="wlang" class="langsel" style="width:auto" aria-label="Language for relief maps">
+          <option value="en">English</option><option value="as">অসমীয়া</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option><option value="or">ଓଡ଼ିଆ</option>
+        </select></label>
+      <div class="menu-credit">Owned and run by Aarhi Impact Foundation · Technology partner: Khyontek AI</div>
     </div>
   </header>
 
-  <!-- Masthead: the named, actively-coordinated responses in India. Always one tap away. -->
-  <div class="wmast" id="wmast">
-    <span class="wmast-label">🆘 Active responses:</span>
-    <a href="/e/assam-floods-2026">Assam floods</a>
-    <a href="/e/odisha-flood-2026">Odisha floods</a>
-    <a href="/status">📊 All-India tracker</a>
+  <!-- What is happening right now: active responses, active cyclones, or "all quiet". -->
+  <div class="wstatus" id="wstatus">
+    <div class="wstatus-msg" id="wstatusMsg"><span class="ok">Checking for active disasters…</span></div>
+    <button class="wfilter-btn" id="wfilterBtn" aria-expanded="false" aria-controls="wfilters">⚙ Filter <span class="n" id="wfilterN"></span></button>
   </div>
 
-  <div id="wmap"></div>
+  <div class="wstage">
+    <div id="wmap"></div>
 
-  <div id="wfilters"></div>
+    <div id="wfilters" hidden></div>
 
-  <div class="wbeta" id="wbeta">
-    🇮🇳 <b>India disaster map.</b> <span class="wcount" id="wc">…</span> live markers. <b>Pulsing dots</b> = active responses; dashed rings = official alerts (GDACS). Tap the <b>LIVE</b> panel (right) for rain, heatwave, river flood-risk and drought layers. Tap a dot to open its relief map.
-    <a href="/volunteers.html">🙋 Become a volunteer →</a>
-    <span style="opacity:.55">· © OpenStreetMap · Esri · open source (MIT)</span>
-  </div>
+    <button class="wexpand" id="wexpandBtn" title="Full screen" aria-label="Full screen">⛶</button>
+    <button class="wlayers-btn" id="wlayersBtn" aria-expanded="false" aria-controls="wlayers"><span class="live">LIVE</span> Layers <span class="n" id="wlayersN" hidden></span></button>
+    <div class="wlayers" id="wlayers" hidden>
+      <div class="wlayers-h">Live data layers</div>
+      <button class="wlbtn" id="wcycloneBtn" onclick="return toggleCyclones()"><span class="i">🌀</span><span>Cyclones<small>Active storms near India · GDACS</small></span></button>
+      <button class="wlbtn" id="wriskBtn" onclick="return toggleFloodRisk()"><span class="i">🌊</span><span>River flood risk<small>Modelled river levels · GloFAS</small></span></button>
+      <button class="wlbtn" id="wrainBtn" onclick="return toggleRain()"><span class="i">🌧</span><span>Rain radar<small>Where it is raining now</small></span></button>
+      <button class="wlbtn" id="wstormBtn" onclick="return toggleStorm()"><span class="i">⛈️</span><span>Thunderstorms<small>Heavy rain and gusts today</small></span></button>
+      <button class="wlbtn" id="wheatBtn" onclick="return toggleHeat()"><span class="i">🌡</span><span>Heatwave<small>40°C and above</small></span></button>
+      <button class="wlbtn" id="wslideBtn" onclick="return toggleLandslide()"><span class="i">🏔️</span><span>Landslide risk<small>Rain on landslide-prone hills</small></span></button>
+      <button class="wlbtn" id="wquakeBtn" onclick="return toggleQuakes()"><span class="i">🫨</span><span>Earthquakes<small>Last 7 days · USGS</small></span></button>
+      <button class="wlbtn" id="wdroughtBtn" onclick="return toggleDrought()"><span class="i">🏜️</span><span>Drought stress<small>Soil moisture and rainfall</small></span></button>
+      <button class="wlbtn" id="waqiBtn" onclick="return toggleAQI()"><span class="i">🌫️</span><span>Air quality<small>AQI by city</small></span></button>
+      <button class="wlbtn" id="wlegendBtn"><span class="i">ⓘ</span><span>What does the map show?</span></button>
+    </div>
 
-  <div class="wonboard" id="wonboard" hidden>👉 New here? Tap <b>＋ Report</b> below, then drop a pin where a disaster is happening.<button id="wobX" aria-label="Dismiss">✕</button></div>
+    <div class="wactions">
+      <a class="call112" href="tel:112" aria-label="Emergency: call 112">📞 112</a>
+      <button class="wfab" id="wreportBtn">＋ Report</button>
+    </div>
+    <div class="whint" id="whint">Tap the map where it’s happening 📍</div>
 
-  <!-- Collapsible legend: what every marker and live layer means, and where the data comes from. -->
-  <div class="wlegend" id="wlegend" hidden>
-    <div class="wl-head">What's on this map <button id="wlegendX" aria-label="Close">✕</button></div>
-    <div class="wl-body">
-      <div class="wl-grp">Markers</div>
-      <div class="wl-row"><span class="wl-ic wl-pulse"></span> Pulsing dot = active relief response (tap to open its map)</div>
-      <div class="wl-row"><span class="wl-ic wl-solid"></span> Solid dot = community-reported disaster (bigger = more reports)</div>
-      <div class="wl-row"><span class="wl-ic wl-ring"></span> Dashed ring = official alert (GDACS)</div>
-      <div class="wl-row">Dot colour = disaster family (the filter chips up top: 💧 water, 🔥 fire, 🌪️ storm, ⛰️ geological, and more)</div>
-      <div class="wl-grp">LIVE layers (right-side panel)</div>
-      <div class="wl-row">🌧 Rain radar - where it's raining hard now (RainViewer)</div>
-      <div class="wl-row">⛈️ Thunderstorm - heavy rain, gusts and instability today (Open-Meteo)</div>
-      <div class="wl-row">🌡 Heatwave - forecast max temperature; 40°C+ = heatwave (Open-Meteo)</div>
-      <div class="wl-row">🏜️ Drought stress - soil moisture + recent rainfall (Open-Meteo)</div>
-      <div class="wl-row">🌊 River flood-risk - modelled discharge on India's major rivers (GloFAS)</div>
-      <div class="wl-row">🏔️ Landslide - rainfall on landslide-prone hills (Open-Meteo)</div>
-      <div class="wl-row">🫨 Earthquakes - M2.5+ in the last 7 days (USGS)</div>
-      <div class="wl-row">🌀 Cyclones - active systems in the Arabian Sea / Bay of Bengal (GDACS)</div>
-      <div class="wl-row">🌫️ Air quality - US AQI and PM2.5 by city (Open-Meteo)</div>
-      <div class="wl-note">Every layer is <b>automated</b> - pulled live from open data, no human editing. These are risk estimates, not official counts. Always call <b>112</b> in an emergency.</div>
+    <div class="wfoot" id="wbeta">
+      <span class="own">Run by <a href="/about.html"><b>Aarhi Impact Foundation</b></a><span class="tp"> · Technology partner Khyontek AI</span></span>
+      <span><span class="cnt"><span class="wcount" id="wc">…</span> on the map · </span><a href="#" id="wkeyBtn">Map key</a> · <a href="/about.html">About</a></span>
+      <span class="attr">© OpenStreetMap · Esri · open source (MIT)</span>
+    </div>
+
+    <div class="wonboard" id="wonboard" hidden>👉 New here? Tap <b>＋ Report</b> below, then drop a pin where a disaster is happening.<button id="wobX" aria-label="Dismiss">✕</button></div>
+
+    <!-- Collapsible legend: what every marker and live layer means, and where the data comes from. -->
+    <div class="wlegend" id="wlegend" hidden>
+      <div class="wl-head">What's on this map <button id="wlegendX" aria-label="Close">✕</button></div>
+      <div class="wl-body">
+        <div class="wl-grp">Markers</div>
+        <div class="wl-row"><span class="wl-ic wl-pulse"></span> Pulsing dot = active relief response (tap to open its map)</div>
+        <div class="wl-row"><span class="wl-ic wl-solid"></span> Solid dot = community-reported disaster (bigger = more reports)</div>
+        <div class="wl-row"><span class="wl-ic wl-ring"></span> Dashed ring = official alert (GDACS)</div>
+        <div class="wl-row"><span class="wl-ic wl-cyc"></span> Purple circle and line = cyclone position and recent track (GDACS)</div>
+        <div class="wl-row">Dot colour = disaster type. Use <b>⚙ Filter</b> to show or hide types.</div>
+        <div class="wl-grp">Live layers</div>
+        <div class="wl-row">Open <b>LIVE Layers</b> to switch on cyclones, river flood risk, rain, thunderstorms, heat, landslides, earthquakes, drought and air quality. The cyclone layer switches on by itself when a cyclone is active near India.</div>
+        <div class="wl-note">Every layer is <b>automated</b> from open data, with no human editing. These are risk estimates, not official counts. Always call <b>112</b> in an emergency.<br><br>Banpani is owned and run by <a href="/about.html">Aarhi Impact Foundation</a>, a not-for-profit in Guwahati, Assam, with technology partner Khyontek AI.</div>
+      </div>
     </div>
   </div>
-
-  <button class="wexpand" id="wexpandBtn" title="Full screen">⛶</button>
-  <div class="wlayers" id="wlayers">
-    <div class="wlayers-h">LIVE</div>
-    <button class="wlbtn" id="wrainBtn" title="Rain radar (live)" onclick="return toggleRain()">🌧</button>
-    <button class="wlbtn" id="wstormBtn" title="Severe thunderstorm risk (live)" onclick="return toggleStorm()">⛈️</button>
-    <button class="wlbtn" id="wheatBtn" title="Heatwave alerts (live)" onclick="return toggleHeat()">🌡</button>
-    <button class="wlbtn" id="wdroughtBtn" title="Drought stress (live)" onclick="return toggleDrought()">🏜️</button>
-    <button class="wlbtn" id="wriskBtn" title="Flood risk on rivers (live)" onclick="return toggleFloodRisk()">🌊</button>
-    <button class="wlbtn" id="wslideBtn" title="Landslide risk (live)" onclick="return toggleLandslide()">🏔️</button>
-    <button class="wlbtn" id="wquakeBtn" title="Earthquakes, last 7 days (live)" onclick="return toggleQuakes()">🫨</button>
-    <button class="wlbtn" id="wcycloneBtn" title="Tropical cyclones (live)" onclick="return toggleCyclones()">🌀</button>
-    <button class="wlbtn" id="waqiBtn" title="Air quality / AQI (live)" onclick="return toggleAQI()">🌫️</button>
-    <button class="wlbtn wlbtn-info" id="wlegendBtn" title="What's on this map?">ⓘ</button>
-  </div>
-  <button class="wfab" id="wreportBtn">＋ Report</button>
-  <div class="whint" id="whint">Tap the map where it’s happening 📍</div>
 
   <div class="wreport" id="wreportPanel">
     <div class="wr-title">Report a disaster here</div>
@@ -256,7 +291,7 @@
     <div id="wsaved_list"></div>
   </div>
 
-  <div class="wtoast" id="wtoast"></div>
+  <div class="wtoast" id="wtoast" role="status" aria-live="polite"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="config.js"></script>

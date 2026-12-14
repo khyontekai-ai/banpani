@@ -2,13 +2,19 @@
 window.BANPANI = {
   API: '',   // '' = same origin (the Node server serves this page too)
 
-  // Muted dark basemap so the data (affected areas, needs, hazards) pops. Esri "Dark Gray Canvas" -
-  // free, no API key, no rate-limit key. (CARTO's anonymous basemaps now require a key.) Base has no
-  // labels, so we overlay the matching "Reference" layer for place names.
-  TILE_URL: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  TILE_LABELS: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  // Esri "Canvas" basemaps - free, no API key. Dark for the dark theme, light gray for the light theme.
+  // Base has no labels, so we overlay the matching "Reference" layer for place names.
+  TILES: {
+    dark: { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+            labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}' },
+    light: { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+             labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}' },
+  },
+  get TILE_URL() { return this.TILES[this.theme()].base; },
+  get TILE_LABELS() { return this.TILES[this.theme()].labels; },
+  theme() { return (window.BanpaniTheme && window.BanpaniTheme.get()) === 'light' ? 'light' : 'dark'; },
   TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
-  TILE_MAXZOOM: 16,   // Esri dark-gray canvas is native to z16; we upscale above that
+  TILE_MAXZOOM: 16,   // Esri canvas is native to z16; we upscale above that
   // If the pretty basemap ever fails (outage / policy change), fall back to plain OpenStreetMap so the
   // map still WORKS. Functionality over looks.
   TILE_FALLBACK: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -23,6 +29,12 @@ window.BANPANI = {
     });
     base.addTo(map);
     if (this.TILE_LABELS) base._labels = L.tileLayer(this.TILE_LABELS, Object.assign({ maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {})).addTo(map);
+    // Follow the light/dark theme: swap the tiles in place, no reload.
+    document.addEventListener('banpani:theme', () => {
+      if (swapped) return;
+      base.setUrl(this.TILE_URL);
+      if (base._labels) base._labels.setUrl(this.TILE_LABELS);
+    });
     return base;
   },
 
