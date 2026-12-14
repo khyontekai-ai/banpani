@@ -9,11 +9,12 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon.png" sizes="any" />
   <meta name="theme-color" content="#0f1419" />
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css" />
   <style>
     body{overflow:auto}
     .swrap{max-width:1080px;margin:0 auto;padding:14px 16px 60px}
-    header.shead{display:flex;align-items:center;gap:10px;padding:11px 16px;background:linear-gradient(180deg,#141b23,#10161d);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+    header.shead{display:flex;align-items:center;gap:10px;padding:11px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
     header.shead .logo{width:28px;height:28px;border-radius:7px}
     header.shead h1{font-size:16px;margin:0;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     header.shead a.cta{color:#fff;text-decoration:none;font-weight:700;font-size:13px;background:var(--accent);border:1px solid var(--accent);border-radius:16px;padding:6px 12px;white-space:nowrap}
@@ -26,6 +27,14 @@
     .scard .n{font-size:25px;font-weight:800;line-height:1.1}
     .scard .l{color:var(--muted);font-size:12px;margin-top:3px}
     .scard.alert .n{color:#e11d1d}
+    .squiet{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px 18px;line-height:1.55}
+    .squiet b{font-size:17px}
+    .squiet .tot{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;color:var(--muted);font-size:14px}
+    .squiet .tot span b{color:var(--text);font-size:16px}
+    .squiet a{color:var(--accent);font-weight:700;text-decoration:none}
+    [data-theme="light"] .badge.high{background:#fde8e8;color:#9b1c1c}
+    [data-theme="light"] .badge.medium{background:#fdf2dc;color:#8a5300}
+    [data-theme="light"] .badge.need{background:#e5efff;color:#1d4ed8}
     .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;position:sticky;top:53px;z-index:15;
       background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
     .fam{display:flex;flex-wrap:wrap;gap:6px}
@@ -51,14 +60,15 @@
     .badge.info{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
     .sempty{color:var(--muted);font-size:14px;padding:34px 4px;text-align:center}
     .sfoot{color:var(--muted);font-size:11.5px;line-height:1.55;margin-top:24px;padding-top:14px;border-top:1px solid var(--line)}
-    @media(max-width:560px){ header.shead h1{font-size:14px} .filters{top:51px} .fspace{flex-basis:100%;height:0} .filters select,.filters input{max-width:none;flex:1} }
+    @media(max-width:560px){ header.shead h1{display:block;font-size:14px} .filters{top:51px} .fspace{flex-basis:100%;height:0} .filters select,.filters input{max-width:none;flex:1} }
   </style>
 </head>
 <body>
   <header class="shead">
     <a href="/" aria-label="Banpani home" style="line-height:0"><img class="logo" src="favicon.png" alt="Banpani" /></a>
-    <h1>India disaster tracker</h1>
-    <a class="cta" href="/volunteers.html">🙋 Volunteer</a>
+    <h1>India disaster tracker<br><small style="font-size:11.5px;font-weight:500;color:var(--muted)">by Aarhi Impact Foundation</small></h1>
+    <a class="call112 call112-sm" href="tel:112" aria-label="Emergency: call 112">📞 112</a>
+    <button class="theme-btn" data-theme-toggle aria-label="Switch between light and dark"><span class="ti-dark">☀️</span><span class="ti-light">🌙</span></button>
     <button class="hamburger" id="smenuBtn" aria-label="Menu" aria-haspopup="true">☰</button>
     <div class="hdr-actions" id="smenu">
       <a class="link ic-btn" href="/"><span class="e">🗺️</span><span class="t">India map</span></a>
@@ -71,6 +81,7 @@
       <a class="link ic-btn" href="/contributors"><span class="e">🤝</span><span class="t">Contributors</span></a>
       <a class="link ic-btn" href="/manifesto"><span class="e">📜</span><span class="t">Manifesto</span></a>
       <a class="link ic-btn" href="/privacy.html"><span class="e">🔒</span><span class="t">Privacy</span></a>
+      <div class="menu-credit">Owned and run by Aarhi Impact Foundation · Technology partner: Khyontek AI</div>
     </div>
   </header>
   <div class="swrap">
@@ -126,7 +137,24 @@
     function card(n, label, cls) { return '<div class="scard ' + (cls || '') + '"><div class="n">' + n + '</div><div class="l">' + label + '</div></div>'; }
     function badge(level) { var cls = (level === 'high' || level === 'red') ? 'high' : (level === 'medium' || level === 'orange') ? 'medium' : level === 'need' ? 'need' : 'info'; var txt = cls === 'high' ? 'High' : cls === 'medium' ? 'Watch' : cls === 'need' ? 'Needs' : 'Info'; return '<span class="badge ' + cls + '">' + txt + '</span>'; }
 
+    // When nothing is happening, say so plainly and show what Banpani has done, instead of a row of zeros.
+    var TOTALS = null;
+    fetch('/api/archive').then(function (r) { return r.json(); }).then(function (j) {
+      var evs = (j.events || []).filter(function (e) { return e.source !== 'demo'; });
+      var yr = String(new Date().getFullYear());
+      var thisYear = evs.filter(function (e) { return String(e.created_at || '').slice(0, 4) === yr; });
+      TOTALS = { responses: thisYear.length, reports: thisYear.reduce(function (a, e) { return a + (e.reports || 0); }, 0),
+        people: thisYear.reduce(function (a, e) { return a + (e.people || 0); }, 0), year: yr, last: evs[0] || null };
+      if (!SIGNALS.length) renderCards();
+    }).catch(function () {});
+    function quietCard() {
+      var t = TOTALS, tot = '';
+      if (t && (t.responses || t.reports)) tot = '<div class="tot"><span><b>' + t.responses + '</b> response' + (t.responses === 1 ? '' : 's') + ' in ' + t.year + '</span><span><b>' + t.reports + '</b> reports</span>' + (t.people ? '<span><b>' + t.people.toLocaleString() + '</b> people affected (reported)</span>' : '') + '</div>';
+      var last = t && t.last ? '<div style="margin-top:8px;font-size:14px">Most recent response: <a href="/e/' + esc(t.last.slug) + '">' + esc(t.last.title) + ' →</a></div>' : '';
+      return '<div class="squiet"><b>✅ All quiet right now.</b><div style="color:var(--muted);font-size:14px;margin-top:4px">No active hazard signals in India at the moment. Banpani keeps checking official alerts, river levels and weather automatically. If something is happening near you, <a href="/">report it on the map</a>. In an emergency call <b>112</b>.</div>' + tot + last + '</div>';
+    }
     function renderCards() {
+      if (!SIGNALS.length) { document.getElementById('scards').innerHTML = quietCard(); return; }
       var comm = SIGNALS.filter(function (s) { return s.kind === 'community'; }).length;
       var flood = SIGNALS.filter(function (s) { return s.kind === 'flood-risk'; }).length;
       document.getElementById('scards').innerHTML =
@@ -137,7 +165,7 @@
     }
     function renderList() {
       var sigs = filtered(), box = document.getElementById('sigs');
-      if (!sigs.length) { box.innerHTML = '<div class="sempty">No signals match. Try clearing the filters.</div>'; return; }
+      if (!sigs.length) { box.innerHTML = SIGNALS.length ? '<div class="sempty">No signals match. Try clearing the filters.</div>' : ''; return; }
       var rank = { high: 3, red: 3, need: 2, medium: 2, orange: 2, info: 1 };
       sigs.sort(function (a, b) { return (rank[b.level] || 0) - (rank[a.level] || 0) || String(a.state).localeCompare(String(b.state)); });
       box.innerHTML = sigs.map(function (s) {

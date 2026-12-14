@@ -330,30 +330,46 @@ window.toggleLandslide = async function () {
   return false;
 };
 
-// Live tropical cyclones near India (Arabian Sea + Bay of Bengal), from the server's GDACS feed.
-let cycloneLayer = null;
+// Live tropical cyclones near India (Arabian Sea + Bay of Bengal, down to 10°S so storms show while
+// they are still forming), from the server's GDACS feed. Switches itself on when a storm is active.
+let cycloneLayer = null, cycloneList = null;
+const CYC_BOX = { s: -10, n: 40, w: 55, e: 100 };
+const inCycBox = c => c.lat != null && c.lng != null && c.lat >= CYC_BOX.s && c.lat <= CYC_BOX.n && c.lng >= CYC_BOX.w && c.lng <= CYC_BOX.e;
 const cycloneCat = w => w == null ? ['Tropical cyclone', '#8B5CF6'] : w < 63 ? ['Depression', '#a78bfa'] : w < 89 ? ['Cyclonic storm', '#8B5CF6'] : w < 118 ? ['Severe cyclonic storm', '#f59e0b'] : w < 166 ? ['Very severe cyclone', '#f5551d'] : w < 221 ? ['Extremely severe cyclone', '#e11d1d'] : ['Super cyclone', '#7f1d1d'];
-window.toggleCyclones = async function () {
-  const btn = $('wcycloneBtn');
-  if (cycloneLayer) { map.removeLayer(cycloneLayer); cycloneLayer = null; if (btn) btn.classList.remove('on'); return false; }
+async function getCyclones() {
+  if (cycloneList) return cycloneList;
+  try { cycloneList = ((await (await fetch((C.API || '') + '/api/cyclones')).json()).cyclones || []).filter(inCycBox); }
+  catch { cycloneList = null; return []; }
+  return cycloneList;
+}
+const seaOf = c => (c.lng < 78 ? 'Arabian Sea' : c.lat < 5 ? 'Indian Ocean' : 'Bay of Bengal');
+window.toggleCyclones = async function (opts) {
+  const auto = opts && opts.auto, btn = $('wcycloneBtn');
+  if (cycloneLayer && !auto) { map.removeLayer(cycloneLayer); cycloneLayer = null; if (btn) btn.classList.remove('on'); layersCount(); return false; }
+  if (cycloneLayer) return false;
   try {
-    const j = await (await fetch((C.API || '') + '/api/cyclones')).json();
-    const list = (j && j.cyclones) || [];
+    const list = await getCyclones();
+    if (auto && !list.some(c => c.current)) return false;     // only auto-show a storm that is active now
     cycloneLayer = L.layerGroup();
-    let n = 0;
     list.forEach(c => {
-      if (c.lat == null || c.lng == null) return;
-      if (c.lat < 0 || c.lat > 40 || c.lng < 55 || c.lng > 100) return;   // North Indian Ocean basin
-      n++;
       const [cat, color] = cycloneCat(c.wind);
-      L.circleMarker([c.lat, c.lng], { radius: 12, weight: 2, color, fillColor: color, fillOpacity: .3 })
-        .bindPopup(`<b>🌀 ${esc(c.name)}</b><br><span style="color:${color};font-weight:700">${cat}</span>${c.wind != null ? ` · ${c.wind} km/h winds` : ''}<br>${c.level ? esc(c.level.toUpperCase()) + ' alert · ' : ''}GDACS${c.current ? ' · current position' : ''}<br><a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:${color};font-weight:700">GDACS report →</a>`)
+      if (c.track && c.track.length > 1) L.polyline(c.track, { color, weight: 3, opacity: .8, dashArray: '6 6', interactive: false }).addTo(cycloneLayer);
+      L.circleMarker([c.lat, c.lng], { radius: 13, weight: 3, color, fillColor: color, fillOpacity: .3 })
+        .bindPopup(`<b>🌀 ${esc(c.name)}</b><br><span style="color:${color};font-weight:700">${cat}</span>${c.wind != null ? ` · ${c.wind} km/h winds` : ''}<br>${esc(seaOf(c))}${c.level ? ' · ' + esc(c.level.toUpperCase()) + ' alert' : ''} · GDACS${c.current ? ' · current position' : ''}${c.track && c.track.length > 1 ? '<br><small>Dashed line = recent path</small>' : ''}<br><a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:${color};font-weight:700">Official GDACS report →</a><br><small>Follow IMD (mausam.imd.gov.in) for official warnings. Emergency: 112.</small>`)
         .addTo(cycloneLayer);
     });
     cycloneLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(n ? `Cyclone layer on - ${n} active system(s) near India` : 'No active cyclone near India now (season is Apr-Jun and Oct-Dec)');
-  } catch { toast('Could not load cyclone data'); }
+    layersCount();
+    if (!auto) toast(list.length ? `Cyclone layer on - ${list.length} system(s) near India` : 'No active cyclone near India now (season is Apr-Jun and Oct-Dec)');
+  } catch { if (!auto) toast('Could not load cyclone data'); }
+  return false;
+};
+window.focusCyclone = async function () {
+  const list = await getCyclones(); const c = list.find(x => x.current) || list[0];
+  if (!c) return false;
+  if (!cycloneLayer) await toggleCyclones();
+  map.flyTo([c.lat, c.lng], 5, { duration: 0.8 });
   return false;
 };
 
@@ -377,10 +393,12 @@ function render() {
 }
 // The world map layers two things: community EVENTS (solid dots, one per clustered report
 // group, sized by count) and OFFICIAL signals (dashed rings, from GDACS) so it's never empty.
+let lastEvents = [], lastOfficial = [];
 async function load() {
   pins.length = 0;
   try {
     const evs = (await (await fetch((C.API || '') + '/api/events')).json()).events || [];
+    lastEvents = evs;
     evs.forEach(ev => {
       if (ev.source === 'demo' || FOREIGN.has(ev.slug) || !inIndia(ev.lat, ev.lng)) return;   // India front door only; demos live in the sandbox
       const f = FAM[ev.family] || FAM.water;
@@ -398,6 +416,7 @@ async function load() {
   } catch {}
   try {
     const off = (await (await fetch((C.API || '') + '/api/official')).json()).official || [];
+    lastOfficial = off.filter(o => inIndia(o.lat, o.lng));
     off.forEach(o => {
       if (!inIndia(o.lat, o.lng)) return;   // India front door only
       const f = FAM[o.family] || FAM.water;
@@ -407,6 +426,7 @@ async function load() {
     });
   } catch {}
   render();
+  renderStatus();
 }
 
 // filter / legend chips (also the colour key)
@@ -414,7 +434,7 @@ $('wfilters').innerHTML = Object.entries(FAM).map(([k, v]) => `<button class="wc
 $('wfilters').querySelectorAll('.wchip').forEach(b => b.onclick = () => {
   const k = b.dataset.k;
   if (active.has(k)) { active.delete(k); b.classList.remove('on'); } else { active.add(k); b.classList.add('on'); }
-  render();
+  render(); filterCount();
 });
 
 // global place search
@@ -569,5 +589,78 @@ if (wguide) wguide.onclick = () => {
   const id = (C.TUTORIAL_VIDEO && C.TUTORIAL_VIDEO.water) || '';
   window.open(id ? 'https://www.youtube.com/watch?v=' + id : '/how-it-works', '_blank', 'noopener');
 };
+
+/* ---------------- design update: status bar, filter, layers, search, language ---------------- */
+// "What is happening now": a cyclone, active responses, official alerts - or a calm "all quiet".
+async function renderStatus() {
+  const box = $('wstatusMsg'); if (!box) return;
+  const parts = [];
+  const cyc = (await getCyclones()).filter(c => c.current);
+  cyc.slice(0, 2).forEach(c => parts.push(`<a class="chip cyc" href="#" onclick="return focusCyclone()">🌀 ${esc(c.name)} · ${esc(seaOf(c))}</a>`));
+  const live = lastEvents.filter(e => e.source !== 'demo' && !FOREIGN.has(e.slug) && inIndia(e.lat, e.lng) && e.status === 'active' && !e.unconfirmed)
+    .sort((a, b) => (b.score || 0) - (a.score || 0));
+  live.slice(0, 6).forEach(e => { const f = FAM[e.family] || FAM.water; parts.push(`<a class="chip" href="/e/${esc(e.slug)}">${f.emoji} ${esc(e.title)}</a>`); });
+  if (lastOfficial.length) parts.push(`<span class="lbl">🛰️ ${lastOfficial.length} official alert${lastOfficial.length > 1 ? 's' : ''}</span>`);
+  if (parts.length) box.innerHTML = `<span class="lbl">🆘 Now:</span>` + parts.join('');
+  else box.innerHTML = `<span class="ok">✅ No active disasters reported in India right now. <a href="/archive">Past responses</a></span>`;
+  if (cyc.length) toggleCyclones({ auto: true });
+}
+
+// Filter: the nine disaster types live behind one button.
+const fbtn = $('wfilterBtn'), fpanel = $('wfilters');
+function filterCount() {
+  const total = Object.keys(FAM).length, n = active.size;
+  $('wfilterN').textContent = n === total ? '' : `(${n}/${total})`;
+  fbtn.classList.toggle('on', n !== total);
+}
+if (fbtn && fpanel) {
+  const acts = document.createElement('div'); acts.className = 'wfilters-actions';
+  acts.innerHTML = '<button type="button" data-a="all">Show all</button><button type="button" data-a="none">Hide all</button><button type="button" data-a="close">Done</button>';
+  fpanel.appendChild(acts);
+  acts.onclick = e => {
+    const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+    if (a === 'close') { fpanel.hidden = true; fbtn.setAttribute('aria-expanded', 'false'); return; }
+    fpanel.querySelectorAll('.wchip').forEach(b => { const k = b.dataset.k; if (a === 'all') { active.add(k); b.classList.add('on'); } else { active.delete(k); b.classList.remove('on'); } });
+    render(); filterCount();
+  };
+  fbtn.onclick = () => { fpanel.hidden = !fpanel.hidden; fbtn.setAttribute('aria-expanded', String(!fpanel.hidden)); };
+  filterCount();
+}
+
+// Live layers: one labelled panel. Open by default on wide screens, behind a button on phones.
+const lbtn = $('wlayersBtn'), lpanel = $('wlayers');
+function layersCount() {
+  const n = lpanel ? lpanel.querySelectorAll('.wlbtn.on').length : 0, b = $('wlayersN');
+  if (b) { b.hidden = !n; b.textContent = n; }
+}
+if (lbtn && lpanel) {
+  if (window.matchMedia('(min-width: 861px)').matches) { lpanel.hidden = false; lbtn.setAttribute('aria-expanded', 'true'); }
+  lbtn.onclick = () => { lpanel.hidden = !lpanel.hidden; lbtn.setAttribute('aria-expanded', String(!lpanel.hidden)); const ob = $('wonboard'); if (ob && !lpanel.hidden) ob.hidden = true; };
+  new MutationObserver(layersCount).observe(lpanel, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  // on phones, close the panel after picking a layer so the map is visible
+  lpanel.addEventListener('click', e => { if (e.target.closest('.wlbtn') && window.matchMedia('(max-width: 860px)').matches) setTimeout(() => { lpanel.hidden = true; lbtn.setAttribute('aria-expanded', 'false'); }, 250); });
+}
+
+// Map key (legend) from the footer link too.
+const keyBtn = $('wkeyBtn');
+if (keyBtn) keyBtn.onclick = e => { e.preventDefault(); const p = $('wlegend'); p.hidden = !p.hidden; };
+
+// Phone search: the 🔍 button opens the search box under the header.
+const sToggle = $('wsearchToggle');
+if (sToggle) sToggle.onclick = () => { const h = $('whdr'); h.classList.toggle('searching'); if (h.classList.contains('searching')) $('wsearch').focus(); };
+
+// Saved, from the menu as well as the header.
+const saved2 = $('wsavedBtn2');
+if (saved2) saved2.onclick = e => { e.preventDefault(); renderSaved(); $('wsavedPanel').classList.add('show'); };
+
+// Language for the relief maps (the response pages are fully translated).
+const langSel = $('wlang');
+if (langSel) {
+  try { const l = localStorage.getItem('banpani.lang'); if (l) langSel.value = l; } catch {}
+  langSel.onchange = () => {
+    try { localStorage.setItem('banpani.lang', langSel.value); } catch {}
+    toast('Relief maps will open in ' + langSel.options[langSel.selectedIndex].text);
+  };
+}
 
 load();

@@ -42,7 +42,7 @@ export async function tropicalCyclones() {
   try {
     const r = await fetch(GDACS, { headers: { 'user-agent': 'Banpani/1.0 (https://banpani.org)' }, signal: AbortSignal.timeout(8000) });
     const gj = await r.json();
-    const byId = new Map();
+    const byId = new Map(), tracks = new Map();
     for (const f of gj.features || []) {
       const p = f.properties || {}, c = (f.geometry || {}).coordinates || [];
       if (p.eventtype !== 'TC' || c.length < 2) continue;
@@ -55,10 +55,20 @@ export async function tropicalCyclones() {
         country: p.country || '', date: p.todate || p.fromdate || '',
         url: 'https://www.gdacs.org/report.aspx?eventid=' + (p.eventid || '') + '&eventtype=TC',
       };
+      // Every episode GDACS lists for this storm is a point on its path; keep them all as the track.
+      const tr = tracks.get(id) || []; tr.push({ lat: c[1], lng: c[0], date: item.date }); tracks.set(id, tr);
       const prev = byId.get(id);
-      if (!prev || isCur || (wind || 0) > (prev.wind || 0)) byId.set(id, item);   // prefer the current / strongest episode
+      if (!prev || isCur || (!prev.current && (wind || 0) > (prev.wind || 0))) byId.set(id, item);   // prefer the current / strongest episode
     }
-    tcCache = { at: Date.now(), items: [...byId.values()] };
+    const items = [...byId.entries()].map(([id, it]) => {
+      const seen = new Set();
+      const track = (tracks.get(id) || [])
+        .filter(p => { const k = p.lat.toFixed(2) + ',' + p.lng.toFixed(2); if (seen.has(k)) return false; seen.add(k); return true; })
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .map(p => [p.lat, p.lng]);
+      return Object.assign({}, it, { track: track.length > 1 ? track : [] });
+    });
+    tcCache = { at: Date.now(), items };
   } catch { /* keep last good */ }
   return tcCache.items;
 }

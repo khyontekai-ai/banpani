@@ -23,6 +23,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon.png" sizes="any" />
   <meta name="theme-color" content="#ffffff" />
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="doc.css" />
   <style>
     .media{list-style:none;padding:0;margin:18px 0}
@@ -35,7 +36,7 @@
     .media a.hl:hover{text-decoration:underline}
     .media .dt{font-size:12.5px;color:var(--muted)}
     .badges{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
-    .badges span{background:var(--accent-soft);border:1px solid #cddcff;color:#33414f;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600}
+    .badges span{background:var(--accent-soft);border:1px solid var(--line);color:var(--body);border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600}
   </style>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VHTJ828EM6"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-VHTJ828EM6');</script>
@@ -43,6 +44,7 @@
 <body>
   <div class="doc-top">
     <img src="favicon.svg" alt="Banpani" class="doc-logo" />
+    <a class="doc-brand" href="/"><b>Banpani</b><small><span class="long">An Aarhi Impact Foundation initiative</span><span class="short">by Aarhi Impact Foundation</span></small></a>
     <nav>
       <a href="/">Live map</a>
       <a href="/how-it-works" class="opt">How it works</a>
@@ -50,6 +52,7 @@
       <a href="/press" class="here">Press</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
+    <button class="doc-theme" data-theme-toggle aria-label="Switch between light and dark"><span class="ti-dark">☀️</span><span class="ti-light">🌙</span></button>
   </div>
 
   <div class="doc-hero">
@@ -166,7 +169,7 @@
       <p style="color:var(--muted);font-size:13.5px">The PTI wire story was syndicated across many outlets, and Banpani has also been discussed organically in community forums. If you have covered Banpani and would like to be listed here, please get in touch.</p>
 
       <h2 style="margin-top:34px"><span class="n">&#9993;</span> Media &amp; institutional enquiries</h2>
-      <p>For press, partnerships, or enquiries from NGOs, CSR teams and government departments, email <a href="mailto:contact@khyontekai.com">contact@khyontekai.com</a>. Banpani is free, open source, and owned by no one. There is no PR team and no call centre, just a volunteer who will reply.</p>
+      <p>For press, partnerships, or enquiries from NGOs, CSR teams and government departments, email <a href="mailto:info@aarhiimpactfoundation.org">info@aarhiimpactfoundation.org</a>. Banpani is free and open source, run by Aarhi Impact Foundation. There is no call centre; the AIF team will reply.</p>
       <p>Follow along:
         <a href="https://www.linkedin.com/company/banpani" target="_blank" rel="noopener">LinkedIn</a> &middot;
         <a href="https://www.facebook.com/banpaniorg" target="_blank" rel="noopener">Facebook</a>
@@ -177,7 +180,7 @@
 
   <div class="doc-footer">
     <div class="in">
-      Banpani is free, open source, and owned by no one. Software under the MIT License. Community data under CC0 1.0. Made by Partha Borthakur and volunteers.
+      Banpani is free and open source. Software under the MIT License. Public map data under CC0 1.0. Owned and run by Aarhi Impact Foundation, with technology partner Khyontek AI.
       <div class="row">
         <a href="/">Live map</a>
         
@@ -187,7 +190,7 @@
         <a href="/about.html">About</a>
         <a href="/volunteers">Volunteer</a>
         <a href="/privacy.html">Privacy</a>
-        <a href="mailto:contact@khyontekai.com">Email</a>
+        <a href="mailto:info@aarhiimpactfoundation.org">Email</a>
         <a href="https://www.linkedin.com/company/banpani" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://www.facebook.com/banpaniorg" target="_blank" rel="noopener">Facebook</a>
       </div>
