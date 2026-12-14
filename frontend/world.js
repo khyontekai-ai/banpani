@@ -19,6 +19,24 @@ let toastT; function toast(m) { const t = $('wtoast'); t.textContent = m; t.clas
 // filling the view on both mobile and desktop. Tapping a dot opens that response's own zoomable map.
 // Zoomable, but leashed to India: minZoom keeps India filling the view, maxBounds stops it drifting off
 // the country. This lets people search a town, zoom in, and drop a precise pin - while staying India-only.
+// Layer keys: while a live layer is on, a small key explains its colours and says plainly when
+// there is nothing to show, so an empty layer never looks broken.
+const KEYS = {};
+const DRY_SEASON = (m => m >= 10 || m <= 4)(new Date().getMonth());   // Nov-May: much of India is normally dry
+function setKey(id, def) { if (def) KEYS[id] = def; else delete KEYS[id]; drawKeys(); }
+function drawKeys() {
+  const box = document.getElementById('wlkey'); if (!box) return;
+  const ids = Object.keys(KEYS);
+  box.hidden = !ids.length;
+  box.innerHTML = ids.map(id => { const k = KEYS[id];
+    return `<div class="wk"><div class="wk-t">${esc(k.title)}<button type="button" data-off="${id}" aria-label="Turn off ${esc(k.title)}">✕</button></div>`
+      + (k.items && k.items.length ? '<div class="wk-rs">' + k.items.map(([c, l, ring]) => `<span class="wk-r"><i style="${ring ? 'border:2px solid ' + c : 'background:' + c}"></i>${esc(l)}</span>`).join('') + '</div>' : '')
+      + (k.msg ? `<div class="wk-m${k.empty ? ' wk-none' : ''}">${esc(k.msg)}</div>` : '') + '</div>'; }).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#wlkey [data-off]'); if (!b) return;
+  const f = { rain: 'toggleRain', heat: 'toggleHeat', risk: 'toggleFloodRisk', drought: 'toggleDrought', quake: 'toggleQuakes', aqi: 'toggleAQI', storm: 'toggleStorm', slide: 'toggleLandslide', cyclone: 'toggleCyclones' }[b.dataset.off];
+  if (f && window[f]) window[f](); });
+
 const map = L.map('wmap', { zoomControl: true, attributionControl: false, zoomSnap: 0.25,
   minZoom: 4, maxZoom: 16, maxBounds: L.latLngBounds([[6.0, 67.0], [37.6, 98.0]]).pad(0.1), maxBoundsViscosity: 1.0 });
 const FIT_INDIA = [[6.6, 68.0], [35.6, 97.4]];
@@ -26,17 +44,28 @@ function fitIndia() { map.fitBounds(FIT_INDIA, { padding: [10, 10] }); }
 fitIndia();
 window.addEventListener('resize', () => { clearTimeout(window._wfit); window._wfit = setTimeout(() => map.invalidateSize(), 150); });
 if (window.attachFullscreen) window.attachFullscreen(document.getElementById('wexpandBtn'), document.documentElement, map);   // full-screen the India map
-C.addBasemap(map);   // Esri Dark Gray (free, no key), auto-falls back to OSM if it ever fails
+C.addBasemap(map);   // Esri topo (light) / dark gray (dark), free, no key; falls back to OSM if it ever fails
 // Spotlight India: grey out everything OUTSIDE India (a big rectangle with India cut out as a hole),
 // so it reads as "India is in scope, the rest is out of scope". File coords are [lng,lat].
+// Light theme: a white veil over the neighbours so India's colours stand out. Dark theme: a dark veil.
+// India gets a blue outline with a soft glow, so the country reads clearly at a glance.
+const MASK = { light: { fill: '#ffffff', op: 0.62, line: '#1d4ed8', glow: '#60a5fa' }, dark: { fill: '#05080d', op: 0.55, line: '#60a5fa', glow: '#2563eb' } };
+let maskPoly = null, edgeLines = [];
+function paintMask() {
+  const m = MASK[C.theme()];
+  if (maskPoly) maskPoly.setStyle({ fillColor: m.fill, fillOpacity: m.op });
+  edgeLines.forEach(([glow, line]) => { glow.setStyle({ color: m.glow }); line.setStyle({ color: m.line }); });
+}
 fetch('data/india-outline.json').then(r => r.json()).then(rings => {
   const outer = [[-40, 30], [-40, 140], [60, 140], [60, 30]];              // [lat,lng] rect over the whole view
   const holes = rings.map(r => r.map(p => [p[1], p[0]]));                  // India rings, swapped to [lat,lng]
-  // Soft grey so the world's countries stay visible underneath but read as out-of-scope; India (the
-  // hole) shows the full dark basemap and pops. A faint outline frames India.
-  L.polygon([outer, ...holes], { stroke: false, fill: true, fillColor: '#aeb6bf', fillOpacity: 0.6, interactive: false }).addTo(map);
-  holes.forEach(h => L.polyline(h, { color: '#5b6470', weight: 1, opacity: 0.6, interactive: false }).addTo(map));
+  maskPoly = L.polygon([outer, ...holes], { stroke: false, fill: true, interactive: false }).addTo(map);
+  edgeLines = holes.map(h => [
+    L.polyline(h, { weight: 7, opacity: 0.25, interactive: false, lineJoin: 'round' }).addTo(map),
+    L.polyline(h, { weight: 1.6, opacity: 0.9, interactive: false, lineJoin: 'round' }).addTo(map)]);
+  paintMask();
 }).catch(() => {});
+document.addEventListener('banpani:theme', paintMask);
 
 const active = new Set(Object.keys(FAM));   // all families visible by default
 const pins = [];                            // { marker, family }
@@ -46,18 +75,34 @@ const group = L.layerGroup().addTo(map);
 let rainLayer = null;
 window.toggleRain = async function () {
   const btn = $('wrainBtn');
-  if (rainLayer) { map.removeLayer(rainLayer); rainLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (rainLayer) { map.removeLayer(rainLayer); rainLayer = null; if (btn) btn.classList.remove('on'); setKey('rain'); return false; }
   try {
     const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();
     const past = (j.radar && j.radar.past) || [];
     const f = past[past.length - 1];
     if (!f) { toast('Rain data unavailable'); return false; }
-    rainLayer = L.tileLayer(j.host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0.6, zIndex: 350, attribution: 'Rain radar © RainViewer' }).addTo(map);
+    // Scheme 4 is bolder than the old pale blue, and the light map needs more opacity to show it.
+    rainLayer = L.tileLayer(j.host + f.path + '/256/{z}/{x}/{y}/4/1_1.png', { opacity: rainOpacity(), zIndex: 350, attribution: 'Rain radar © RainViewer' }).addTo(map);
     if (btn) btn.classList.add('on');
-    toast('Live rain radar on - blue/green = rain, red = intense');
+    const RAIN_ITEMS = [['#7fd4ff', 'Light rain'], ['#1e88e5', 'Moderate rain'], ['#f9a825', 'Heavy rain'], ['#d32f2f', 'Very heavy rain']];
+    setKey('rain', { title: 'Rain radar', items: RAIN_ITEMS, msg: 'Checking rain over India…' });
+    rainNow().then(n => { if (!rainLayer) return;
+      setKey('rain', { title: 'Rain radar', items: RAIN_ITEMS, empty: n === 0,
+        msg: n == null ? 'Radar from RainViewer, updated every 10 minutes.' : n === 0 ? 'No rain over India right now.' : `Raining now at ${n} of ${HEAT_CITIES.length} major cities.` }); });
   } catch { toast('Could not load rain radar'); }
   return false;
 };
+
+const rainOpacity = () => (document.documentElement.dataset.theme === 'light' ? 0.9 : 0.7);
+document.addEventListener('banpani:theme', () => { if (rainLayer) rainLayer.setOpacity(rainOpacity()); });
+// A quick ground check so the key can say "no rain" instead of leaving an empty-looking map.
+async function rainNow() {
+  try {
+    const lats = HEAT_CITIES.map(c => c.lat).join(','), lngs = HEAT_CITIES.map(c => c.lng).join(',');
+    const d = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats + '&longitude=' + lngs + '&current=precipitation', { signal: AbortSignal.timeout(6000) })).json();
+    return (Array.isArray(d) ? d : [d]).filter(x => x && x.current && x.current.precipitation > 0).length;
+  } catch { return null; }
+}
 
 // Live heatwave alerts: today's forecast max temperature for major Indian cities (Open-Meteo, free, no key).
 // Cities at 40C+ glow orange->red, so the gateway map shows where India is baking right now.
@@ -78,7 +123,7 @@ const HEAT_CITIES = [
 ];
 window.toggleHeat = async function () {
   const btn = $('wheatBtn');
-  if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; if (btn) btn.classList.remove('on'); setKey('heat'); return false; }
   try {
     const lats = HEAT_CITIES.map(c => c.lat).join(','), lngs = HEAT_CITIES.map(c => c.lng).join(',');
     const data = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats + '&longitude=' + lngs + '&daily=temperature_2m_max&forecast_days=1&timezone=auto')).json();
@@ -95,14 +140,13 @@ window.toggleHeat = async function () {
       const color = t >= 45 ? '#c81e1e' : t >= 42 ? '#f5551d' : t >= 40 ? '#f59e0b' : '#eab308';
       const level = t >= 45 ? 'Severe heatwave' : t >= 42 ? 'Heatwave' : t >= 40 ? 'Heatwave level' : 'Hot';
       L.circleMarker([c.lat, c.lng], { radius: 7 + Math.min(10, t - 37), weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .5 })
-        .bindPopup(`<b>🌡️ ${esc(c.n)}</b><br><b style="color:${color};font-size:15px">${Math.round(t)}°C</b> forecast today<br><span style="color:${color};font-weight:700">${level}</span><br><small>Source: Open-Meteo · official: IMD. Heatwave = 40°C+ in the plains.</small>`)
+        .bindPopup(`<b>${esc(c.n)}</b><br><b style="color:${color};font-size:15px">${Math.round(t)}°C</b> forecast today<br><span style="color:${color};font-weight:700">${level}</span><br><small>Source: Open-Meteo · official: IMD. Heatwave = 40°C+ in the plains.</small>`)
         .addTo(heatLayer);
     });
     heatLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(hot ? `Heat layer on - ${hot} city(s) at heatwave level (40°C+) today`
-      : hottest ? `Heat layer on - hottest now: ${hottest.n} ${Math.round(hottest.t)}°C. No heatwave-level heat, normal during the monsoon.`
-        : 'Could not read temperatures right now');
+    setKey('heat', { title: 'Heatwave (today’s max)', items: [['#eab308', '37–39°C hot'], ['#f59e0b', '40–41°C heatwave level'], ['#f5551d', '42–44°C heatwave'], ['#c81e1e', '45°C+ severe']],
+      empty: !hot, msg: hot ? `${hot} city(s) at 40°C or more today.` : hottest ? `No heatwave today. Hottest: ${hottest.n}, ${Math.round(hottest.t)}°C.` : 'Could not read temperatures right now.' });
   } catch { toast('Could not load heat data'); }
   return false;
 };
@@ -112,7 +156,7 @@ window.toggleHeat = async function () {
 let riskLayer = null;
 window.toggleFloodRisk = async function () {
   const btn = $('wriskBtn');
-  if (riskLayer) { map.removeLayer(riskLayer); riskLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (riskLayer) { map.removeLayer(riskLayer); riskLayer = null; if (btn) btn.classList.remove('on'); setKey('risk'); return false; }
   try {
     const j = await (await fetch((C.API || '') + '/api/live?region=india')).json();
     if (j && j.warming) { toast('Flood-risk feed is still warming up - try again in a minute'); return false; }
@@ -139,7 +183,8 @@ window.toggleFloodRisk = async function () {
     });
     riskLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(n ? `Flood-risk layer on - ${n} river reach(es) elevated` : 'No river at elevated modelled risk right now');
+    setKey('risk', { title: 'River flood risk', items: [['#e11d1d', 'High risk', 1], ['#f59e0b', 'Medium risk', 1]],
+      empty: !n, msg: n ? `${n} river reach(es) at elevated risk. A model estimate, not an official warning.` : 'No river at elevated risk right now.' });
   } catch { toast('Could not load flood-risk data'); }
   return false;
 };
@@ -161,7 +206,7 @@ const DROUGHT_POINTS = [
 ];
 window.toggleDrought = async function () {
   const btn = $('wdroughtBtn');
-  if (droughtLayer) { map.removeLayer(droughtLayer); droughtLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (droughtLayer) { map.removeLayer(droughtLayer); droughtLayer = null; if (btn) btn.classList.remove('on'); setKey('drought'); return false; }
   try {
     const lats = DROUGHT_POINTS.map(c => c.lat).join(','), lngs = DROUGHT_POINTS.map(c => c.lng).join(',');
     const data = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats + '&longitude=' + lngs + '&hourly=soil_moisture_0_to_7cm,soil_moisture_7_to_28cm&daily=precipitation_sum&past_days=14&forecast_days=1&timezone=auto')).json();
@@ -177,17 +222,20 @@ window.toggleDrought = async function () {
       if (sm == null) return;
       const rain14 = d.daily && d.daily.precipitation_sum ? d.daily.precipitation_sum.reduce((a, b) => a + (b || 0), 0) : 0;
       let level = null, color = null;
-      if (sm < 0.09 && rain14 < 12) { level = 'Severe dry'; color = '#8a4b1a'; }
-      else if (sm < 0.15 && rain14 < 35) { level = 'Dry stress'; color = '#c98a3a'; }
+      if (sm < 0.09 && rain14 < 12) { level = 'Very dry'; color = '#8a4b1a'; }
+      else if (sm < 0.15 && rain14 < 35) { level = 'Dry soil, little rain'; color = '#c98a3a'; }
       if (!level) return;
       dry++;
-      L.circleMarker([c.lat, c.lng], { radius: level === 'Severe dry' ? 10 : 8, weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .5 })
-        .bindPopup(`<b>🏜️ ${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${level}</span><br>Soil moisture ~${Math.round(sm * 100)}% · ${Math.round(rain14)}mm rain in 14 days<br><small>Approximate (soil moisture + rainfall, Open-Meteo) · official: IMD</small>`)
+      L.circleMarker([c.lat, c.lng], { radius: level === 'Very dry' ? 9 : 7, weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .5 })
+        .bindPopup(`<b>${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${level}</span>${DRY_SEASON ? '<br><small>Dry season: dry soil is usual now.</small>' : ''}<br>Soil moisture ~${Math.round(sm * 100)}% · ${Math.round(rain14)}mm rain in 14 days<br><small>Approximate (soil moisture + rainfall, Open-Meteo) · official: IMD</small>`)
         .addTo(droughtLayer);
     });
     droughtLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(dry ? `Drought-stress layer on - ${dry} area(s) dry` : 'No notable dry-stress areas right now');
+    setKey('drought', { title: 'Dry conditions (estimate)', items: [['#c98a3a', 'Dry soil, little rain'], ['#8a4b1a', 'Very dry']],
+      empty: !dry, msg: !dry ? 'No unusually dry areas right now.'
+        : DRY_SEASON ? `${dry} area(s) dry. It is the dry season, so this is mostly normal. Not an official drought declaration.`
+          : `${dry} area(s) dry during the rainy season: worth watching. Official declarations come from IMD and state governments.` });
   } catch { toast('Could not load drought data'); }
   return false;
 };
@@ -197,7 +245,7 @@ window.toggleDrought = async function () {
 let quakeLayer = null;
 window.toggleQuakes = async function () {
   const btn = $('wquakeBtn');
-  if (quakeLayer) { map.removeLayer(quakeLayer); quakeLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (quakeLayer) { map.removeLayer(quakeLayer); quakeLayer = null; if (btn) btn.classList.remove('on'); setKey('quake'); return false; }
   try {
     const j = await (await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson')).json();
     const feats = (j && j.features) || [];
@@ -212,12 +260,13 @@ window.toggleQuakes = async function () {
       const ageH = Math.round((Date.now() - f.properties.time) / 3.6e6);
       const ageStr = ageH < 1 ? 'just now' : ageH < 24 ? ageH + 'h ago' : Math.round(ageH / 24) + 'd ago';
       L.circleMarker([lat, lng], { radius: 4 + m * 2, weight: 1.5, color, fillColor: color, fillOpacity: .25 })
-        .bindPopup(`<b>🫨 M${m.toFixed(1)} earthquake</b><br>${esc(f.properties.place || 'Location unknown')}<br>Depth ${Math.round(depth)} km · ${ageStr}<br><small>Source: USGS (live)</small><br><a href="${esc(f.properties.url || '#')}" target="_blank" rel="noopener" style="color:${color};font-weight:700">USGS details →</a>`)
+        .bindPopup(`<b>M${m.toFixed(1)} earthquake</b><br>${esc(f.properties.place || 'Location unknown')}<br>Depth ${Math.round(depth)} km · ${ageStr}<br><small>Source: USGS (live)</small><br><a href="${esc(f.properties.url || '#')}" target="_blank" rel="noopener" style="color:${color};font-weight:700">USGS details →</a>`)
         .addTo(quakeLayer);
     });
     quakeLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(n ? `Earthquakes on - ${n} quake(s) M2.5+ near India in 7 days (biggest M${biggest.toFixed(1)})` : 'No M2.5+ quakes near India in the last 7 days');
+    setKey('quake', { title: 'Earthquakes (7 days)', items: [['#eab308', 'M2.5–3.9', 1], ['#f59e0b', 'M4–4.9', 1], ['#f5551d', 'M5–5.9', 1], ['#c81e1e', 'M6+', 1]],
+      empty: !n, msg: n ? `${n} quake(s) near India, biggest M${biggest.toFixed(1)}. Bigger circle = stronger.` : 'No M2.5+ quakes near India in the last 7 days.' });
   } catch { toast('Could not load earthquake data'); }
   return false;
 };
@@ -225,10 +274,12 @@ window.toggleQuakes = async function () {
 // Live air quality: US AQI + PM2.5 for major cities (Open-Meteo air quality). India's winter smog is a
 // genuine public-health disaster, so this is useful year-round (and washes clean in the monsoon).
 let aqiLayer = null;
-const aqiInfo = a => a <= 50 ? ['Good', '#22c55e'] : a <= 100 ? ['Moderate', '#eab308'] : a <= 150 ? ['Unhealthy (sensitive)', '#f59e0b'] : a <= 200 ? ['Unhealthy', '#ef4444'] : a <= 300 ? ['Very unhealthy', '#a21caf'] : ['Hazardous', '#7f1d1d'];
+// Muted greys-to-plum so city smog reads as a health warning, not as another disaster.
+const AQI_BANDS = [[150, 'Unhealthy for sensitive groups', '#b9a37a'], [200, 'Unhealthy', '#a0766b'], [300, 'Very unhealthy', '#86566f'], [1e9, 'Hazardous', '#5b3954']];
+const aqiInfo = a => a <= 50 ? ['Good', '#22c55e'] : a <= 100 ? ['Moderate', '#eab308'] : (b => [b[1], b[2]])(AQI_BANDS.find(b => a <= b[0]));
 window.toggleAQI = async function () {
   const btn = $('waqiBtn');
-  if (aqiLayer) { map.removeLayer(aqiLayer); aqiLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (aqiLayer) { map.removeLayer(aqiLayer); aqiLayer = null; if (btn) btn.classList.remove('on'); setKey('aqi'); return false; }
   try {
     const lats = HEAT_CITIES.map(c => c.lat).join(','), lngs = HEAT_CITIES.map(c => c.lng).join(',');
     const data = await (await fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lats + '&longitude=' + lngs + '&current=us_aqi,pm2_5&timezone=auto')).json();
@@ -243,14 +294,14 @@ window.toggleAQI = async function () {
       if (a < 101) return;   // below "unhealthy for sensitive groups" - skip to keep the map readable
       bad++;
       const [label, color] = aqiInfo(a);
-      L.circleMarker([c.lat, c.lng], { radius: 7 + Math.min(11, (a - 100) / 20), weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .55 })
-        .bindPopup(`<b>🌫️ ${esc(c.n)}</b><br>US AQI <b style="color:${color};font-size:15px">${Math.round(a)}</b> · <span style="color:${color};font-weight:700">${label}</span><br>PM2.5 ${pm != null ? Math.round(pm) + ' µg/m³' : 'n/a'}<br><small>Source: Open-Meteo air quality · official: CPCB (SAFAR)</small>`)
+      L.circleMarker([c.lat, c.lng], { radius: 6 + Math.min(6, (a - 100) / 30), weight: 1, color: color, fillColor: color, fillOpacity: .4 })
+        .bindPopup(`<b>Air quality · ${esc(c.n)}</b><br>US AQI <b style="color:${color};font-size:15px">${Math.round(a)}</b> · <span style="color:${color};font-weight:700">${label}</span><br>PM2.5 ${pm != null ? Math.round(pm) + ' µg/m³' : 'n/a'}<br><small>Source: Open-Meteo air quality · official: CPCB (SAFAR)</small>`)
         .addTo(aqiLayer);
     });
     aqiLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(bad ? `Air-quality layer on - ${bad} city(s) at unhealthy AQI (101+)`
-      : worst ? `Air quality on - worst now: ${worst.n} AQI ${Math.round(worst.a)}. Mostly clean (monsoon washout).` : 'Could not read air quality');
+    setKey('aqi', { title: 'Air quality (US AQI)', items: AQI_BANDS.map(b => [b[2], b[1]]),
+      empty: !bad, msg: bad ? `${bad} city(s) with unhealthy air. A health warning, not a disaster report.` : worst ? `Air is acceptable in all major cities. Worst: ${worst.n}, AQI ${Math.round(worst.a)}.` : 'Could not read air quality right now.' });
   } catch { toast('Could not load air-quality data'); }
   return false;
 };
@@ -260,7 +311,7 @@ window.toggleAQI = async function () {
 let stormLayer = null;
 window.toggleStorm = async function () {
   const btn = $('wstormBtn');
-  if (stormLayer) { map.removeLayer(stormLayer); stormLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (stormLayer) { map.removeLayer(stormLayer); stormLayer = null; if (btn) btn.classList.remove('on'); setKey('storm'); return false; }
   try {
     const lats = HEAT_CITIES.map(c => c.lat).join(','), lngs = HEAT_CITIES.map(c => c.lng).join(',');
     const data = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats + '&longitude=' + lngs + '&daily=precipitation_sum,wind_gusts_10m_max&hourly=cape&forecast_days=1&timezone=auto')).json();
@@ -278,12 +329,13 @@ window.toggleStorm = async function () {
       const high = cape >= 3000 || gust >= 85 || rain >= 100;
       const color = high ? '#7c3aed' : '#a78bfa';
       L.circleMarker([c.lat, c.lng], { radius: high ? 10 : 8, weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .5 })
-        .bindPopup(`<b>⛈️ ${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${high ? 'Severe thunderstorm risk' : 'Thunderstorm risk'}</span><br>Rain today ${Math.round(rain)}mm · gusts ${Math.round(gust)} km/h<br>Instability (CAPE) ${Math.round(cape)} J/kg<br><small>Source: Open-Meteo · official: IMD nowcast</small>`)
+        .bindPopup(`<b>${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${high ? 'Severe thunderstorm risk' : 'Thunderstorm risk'}</span><br>Rain today ${Math.round(rain)}mm · gusts ${Math.round(gust)} km/h<br>Instability (CAPE) ${Math.round(cape)} J/kg<br><small>Source: Open-Meteo · official: IMD nowcast</small>`)
         .addTo(stormLayer);
     });
     stormLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(n ? `Storm layer on - ${n} area(s) with thunderstorm risk today` : 'No notable thunderstorm risk in the forecast right now');
+    setKey('storm', { title: 'Thunderstorms (today)', items: [['#a78bfa', 'Thunderstorm risk'], ['#7c3aed', 'Severe risk']],
+      empty: !n, msg: n ? `${n} city(s) with thunderstorm risk today.` : 'No notable thunderstorm risk today.' });
   } catch { toast('Could not load storm data'); }
   return false;
 };
@@ -305,7 +357,7 @@ const LANDSLIDE_POINTS = [
 ];
 window.toggleLandslide = async function () {
   const btn = $('wslideBtn');
-  if (landslideLayer) { map.removeLayer(landslideLayer); landslideLayer = null; if (btn) btn.classList.remove('on'); return false; }
+  if (landslideLayer) { map.removeLayer(landslideLayer); landslideLayer = null; if (btn) btn.classList.remove('on'); setKey('slide'); return false; }
   try {
     const lats = LANDSLIDE_POINTS.map(c => c.lat).join(','), lngs = LANDSLIDE_POINTS.map(c => c.lng).join(',');
     const data = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats + '&longitude=' + lngs + '&daily=precipitation_sum&past_days=3&forecast_days=2&timezone=auto')).json();
@@ -320,12 +372,13 @@ window.toggleLandslide = async function () {
       const high = rain >= 200;
       const color = high ? '#7f1d1d' : '#b45309';
       L.circleMarker([c.lat, c.lng], { radius: high ? 10 : 8, weight: 1, color: '#0b0f14', fillColor: color, fillOpacity: .5 })
-        .bindPopup(`<b>🏔️ ${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${high ? 'High landslide risk' : 'Elevated landslide risk'}</span><br>Rain (last 3d + next 2d): <b>${Math.round(rain)}mm</b><br>Saturated slopes plus more rain raise the odds of a slide.<br><small>Approximate (rainfall on landslide-prone hills, Open-Meteo) · official: GSI / NDMA</small>`)
+        .bindPopup(`<b>${esc(c.n)}</b><br><span style="color:${color};font-weight:700">${high ? 'High landslide risk' : 'Elevated landslide risk'}</span><br>Rain (last 3d + next 2d): <b>${Math.round(rain)}mm</b><br>Saturated slopes plus more rain raise the odds of a slide.<br><small>Approximate (rainfall on landslide-prone hills, Open-Meteo) · official: GSI / NDMA</small>`)
         .addTo(landslideLayer);
     });
     landslideLayer.addTo(map);
     if (btn) btn.classList.add('on');
-    toast(n ? `Landslide layer on - ${n} hill area(s) at elevated risk` : 'No hill area at elevated rain-driven landslide risk right now');
+    setKey('slide', { title: 'Landslide risk', items: [['#b45309', 'Elevated (100 mm+ rain)'], ['#7f1d1d', 'High (200 mm+ rain)']],
+      empty: !n, msg: n ? `${n} hill area(s) at elevated risk from heavy rain.` : 'No hill area at rain-driven landslide risk right now.' });
   } catch { toast('Could not load landslide data'); }
   return false;
 };
@@ -345,7 +398,7 @@ async function getCyclones() {
 const seaOf = c => (c.lng < 78 ? 'Arabian Sea' : c.lat < 5 ? 'Indian Ocean' : 'Bay of Bengal');
 window.toggleCyclones = async function (opts) {
   const auto = opts && opts.auto, btn = $('wcycloneBtn');
-  if (cycloneLayer && !auto) { map.removeLayer(cycloneLayer); cycloneLayer = null; if (btn) btn.classList.remove('on'); layersCount(); return false; }
+  if (cycloneLayer && !auto) { map.removeLayer(cycloneLayer); cycloneLayer = null; if (btn) btn.classList.remove('on'); layersCount(); setKey('cyclone'); return false; }
   if (cycloneLayer) return false;
   try {
     const list = await getCyclones();
@@ -361,7 +414,8 @@ window.toggleCyclones = async function (opts) {
     cycloneLayer.addTo(map);
     if (btn) btn.classList.add('on');
     layersCount();
-    if (!auto) toast(list.length ? `Cyclone layer on - ${list.length} system(s) near India` : 'No active cyclone near India now (season is Apr-Jun and Oct-Dec)');
+    setKey('cyclone', { title: 'Cyclones', items: [['#a78bfa', 'Depression', 1], ['#8B5CF6', 'Cyclonic storm', 1], ['#f59e0b', 'Severe', 1], ['#e11d1d', 'Very severe or stronger', 1]],
+      empty: !list.length, msg: list.length ? `${list.length} system(s) near India. Dashed line = recent path. Follow IMD for warnings.` : 'No cyclone near India right now.' });
   } catch { if (!auto) toast('Could not load cyclone data'); }
   return false;
 };
@@ -648,8 +702,10 @@ if (lbtn && lpanel) {
   if (window.matchMedia('(min-width: 861px)').matches) { lpanel.hidden = false; lbtn.setAttribute('aria-expanded', 'true'); }
   lbtn.onclick = () => { lpanel.hidden = !lpanel.hidden; lbtn.setAttribute('aria-expanded', String(!lpanel.hidden)); const ob = $('wonboard'); if (ob && !lpanel.hidden) ob.hidden = true; };
   new MutationObserver(layersCount).observe(lpanel, { subtree: true, attributes: true, attributeFilter: ['class'] });
-  // on phones, close the panel after picking a layer so the map is visible
-  lpanel.addEventListener('click', e => { if (e.target.closest('.wlbtn') && window.matchMedia('(max-width: 860px)').matches) setTimeout(() => { lpanel.hidden = true; lbtn.setAttribute('aria-expanded', 'false'); }, 250); });
+  // close the panel after picking a layer so the map (and the layer's key) is visible
+  lpanel.addEventListener('click', e => { const b = e.target.closest('.wlbtn'); if (!b || b.id === 'wlegendBtn') return; setTimeout(() => { lpanel.hidden = true; lbtn.setAttribute('aria-expanded', 'false'); }, 250); });
+  const more = $('wlmoreBtn'), moreBox = $('wlmore');
+  if (more && moreBox) more.onclick = () => { moreBox.hidden = !moreBox.hidden; more.setAttribute('aria-expanded', String(!moreBox.hidden)); };
 }
 
 // Map key (legend) from the footer link too.

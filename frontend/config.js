@@ -2,38 +2,43 @@
 window.BANPANI = {
   API: '',   // '' = same origin (the Node server serves this page too)
 
-  // Esri "Canvas" basemaps - free, no API key. Dark for the dark theme, light gray for the light theme.
-  // Base has no labels, so we overlay the matching "Reference" layer for place names.
+  // Light theme: Esri World Topographic - soft natural colours, hills shaded, rivers in blue (the
+  // Brahmaputra, the Ganga) - which suits a flood and landslide map far better than flat grey.
+  // Dark theme: Esri dark-gray canvas plus its label layer. All free with attribution, no API key.
   TILES: {
     dark: { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-            labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}' },
-    light: { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-             labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}' },
+            labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', native: 16 },
+    light: { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', labels: null, native: 19 },
   },
   get TILE_URL() { return this.TILES[this.theme()].base; },
   get TILE_LABELS() { return this.TILES[this.theme()].labels; },
   theme() { return (window.BanpaniTheme && window.BanpaniTheme.get()) === 'light' ? 'light' : 'dark'; },
-  TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
-  TILE_MAXZOOM: 16,   // Esri canvas is native to z16; we upscale above that
+  TILE_ATTR: 'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> and contributors · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://github.com/khyontekai-ai/banpani" target="_blank" rel="noopener">Banpani - open source (MIT)</a>',
+  get TILE_MAXZOOM() { return this.TILES[this.theme()].native; },
   // If the pretty basemap ever fails (outage / policy change), fall back to plain OpenStreetMap so the
   // map still WORKS. Functionality over looks.
   TILE_FALLBACK: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   addBasemap(map, extra) {
     const base = L.tileLayer(this.TILE_URL, Object.assign({ attribution: this.TILE_ATTR, maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {}));
     let errs = 0, swapped = false;
+    const setLabels = () => {
+      if (base._labels) { map.removeLayer(base._labels); base._labels = null; }
+      if (!swapped && this.TILE_LABELS) base._labels = L.tileLayer(this.TILE_LABELS, Object.assign({ maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {})).addTo(map);
+    };
     base.on('tileerror', () => {
       if (swapped || ++errs < 6) return;
       swapped = true;                                   // basemap is failing - drop to OpenStreetMap
       base.setUrl(this.TILE_FALLBACK); base.options.maxNativeZoom = 19;
-      if (base._labels) { map.removeLayer(base._labels); base._labels = null; }   // OSM has its own labels
+      setLabels();                                      // OSM has its own labels
     });
     base.addTo(map);
-    if (this.TILE_LABELS) base._labels = L.tileLayer(this.TILE_LABELS, Object.assign({ maxZoom: 19, maxNativeZoom: this.TILE_MAXZOOM }, extra || {})).addTo(map);
+    setLabels();
     // Follow the light/dark theme: swap the tiles in place, no reload.
     document.addEventListener('banpani:theme', () => {
       if (swapped) return;
+      errs = 0; base.options.maxNativeZoom = this.TILE_MAXZOOM;
       base.setUrl(this.TILE_URL);
-      if (base._labels) base._labels.setUrl(this.TILE_LABELS);
+      setLabels();
     });
     return base;
   },
