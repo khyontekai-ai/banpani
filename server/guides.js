@@ -221,14 +221,14 @@ export function guidePage(slug) {
     <h2 class="gs">What help is usually needed</h2>
     <div class="needs">${esc(g.needs)}</div>
     <h2 class="gs">How Banpani helps</h2>
-    <p class="glead">Banpani is a free, community-run live map. Anyone can report a need or a hazard in seconds - no account, no login. Reports cluster by area so relief is not duplicated, and the map shows the gaps nobody has reached. It is open source and owned by no one.</p>
+    <p class="glead">Banpani is a free, community-run live map. Anyone can report a need or a hazard in seconds - no account, no login. Reports cluster by area so relief is not duplicated, and the map shows the gaps nobody has reached. It is open source and run by Aarhi Impact Foundation.</p>
     ${g.video ? `<h2 class="gs">Watch: how to use Banpani</h2>\n    <div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(g.video)}" title="${esc(g.title)} - Banpani tutorial" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ''}
     <h2 class="gs">Questions</h2>
     ${g.faqs.map(f => `<details class="faq"><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('\n    ')}
     <p class="disc">⚠️ Banpani is a community tool, not an official agency. Always follow official warnings and call <b>112</b> in an emergency.</p>
     <h2 class="gs">Other guides</h2>
     <div class="rel">${related}</div>
-    <div class="gfoot">Banpani - a free, open-source live disaster map for India. Made by Partha Borthakur and volunteers. In an emergency call 112.</div>
+    <div class="gfoot">Banpani - a free, open-source live disaster map for India. Run by Aarhi Impact Foundation. In an emergency call 112.</div>
   </div>`;
   return guideShell(head, body);
 }

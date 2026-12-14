@@ -87,7 +87,7 @@ export function stateHubPage(slug) {
     </div>
     <h2>Official sources</h2>
     <div class="off">Official state authority: <b>${esc(s.sdma)}</b>.<br>National: <a href="https://ndma.gov.in" target="_blank" rel="noopener">NDMA</a> · disaster helpline <b>1078</b> · emergency <b>112</b>.<br><span class="muted">Banpani is a community tool, not an official agency. Community reports are not official figures - always follow official warnings.</span></div>
-    <div class="gfoot">Banpani - a free, open-source live disaster map for India. Made by Partha Borthakur and volunteers. In an emergency call 112.</div>
+    <div class="gfoot">Banpani - a free, open-source live disaster map for India. Run by Aarhi Impact Foundation. In an emergency call 112.</div>
   </div>
   <script>
     fetch('/api/tracker').then(function(r){return r.json();}).then(function(j){
@@ -142,7 +142,7 @@ export function stateDisasterPage(stateSlug, disasterSlug) {
     <h2>Official sources for ${esc(s.name)}</h2>
     <div class="off">State authority: <b>${esc(s.sdma)}</b>.<br>National: <a href="https://ndma.gov.in" target="_blank" rel="noopener">NDMA</a> · disaster helpline <b>1078</b> · emergency <b>112</b>.<br><span class="muted">Banpani is a community tool, not an official agency. Community reports are not official figures - always follow official warnings.</span></div>
     ${others ? `<h2>Other disasters in ${esc(s.name)}</h2>\n    <div class="rel" style="display:flex;flex-wrap:wrap;gap:8px">${others}</div>` : ''}
-    <div class="gfoot"><a href="/india/${stateSlug}" style="color:var(--accent)">← All disaster relief in ${esc(s.name)}</a> · Banpani is free, open source and owned by no one. In an emergency call 112.</div>
+    <div class="gfoot"><a href="/india/${stateSlug}" style="color:var(--accent)">← All disaster relief in ${esc(s.name)}</a> · Banpani is free and open source, run by Aarhi Impact Foundation. In an emergency call 112.</div>
   </div>
   <script>
     fetch('/api/tracker').then(function(r){return r.json();}).then(function(j){
