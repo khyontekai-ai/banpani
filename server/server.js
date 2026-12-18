@@ -798,7 +798,7 @@ async function serveEventApp(req, res, ev) {
   // not as the generic Assam homepage. Swap title/description + every OG/Twitter tag + canonical.
   const ogTitle = `${f.emoji} ${ev.title} - live ${reliefWordOf(ev)} relief coordination`;
   const ogDesc = `Report needs, offers, blocked roads and photos for ${ev.title}. A free, community-run relief map - no accounts, no money, run by Aarhi Impact Foundation.`;
-  const ogImg = `https://banpani.org/og-${ev.family}.png`;
+  const ogImg = `https://banpani.org/og-${ev.family}.png?v=2`;
   const set = (h, attr, val) => h.replace(new RegExp('(<meta ' + attr + ' content=")[^"]*(")'), '$1' + htmlEsc(val).replace(/\$/g, '$$$$') + '$2');
   html = html
     // served under /e/<slug>, so relative asset URLs (styles.css, app.js…) must resolve from root.
